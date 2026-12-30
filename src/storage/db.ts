@@ -19,6 +19,7 @@ import type {
 import type {
   BookMoveEntry,
   ColorRecordStats,
+  ExternalAccountBinding,
   OpeningLineSummary,
   OpponentProfile,
   OpponentPuzzle,
@@ -37,7 +38,7 @@ import type {
 import { parseMultiPgn } from '../chess/pgnParser';
 import { sanitizeWoodpeckerSet } from '../training/woodpecker';
 
-export const APP_CACHE_NAME = 'chessforge-v1.1.2';
+export const APP_CACHE_NAME = 'chessforge-v1.1.3';
 export const MAX_BACKUP_FILE_BYTES = 25 * 1024 * 1024; // 25 MiB
 const MAX_BACKUP_GAMES = 5000;
 const MAX_BACKUP_OPPONENTS = 500;
@@ -1106,6 +1107,25 @@ function sanitizeOpponentProfile(raw: unknown): OpponentProfile | null {
     return null;
   }
 
+  let externalSource: ExternalAccountBinding | undefined;
+  if (isPlainRecord(raw.externalSource)) {
+    const es = raw.externalSource;
+    const plat = es.platform === 'chesscom' || es.platform === 'lichess' ? es.platform : null;
+    const uname = typeof es.username === 'string' ? es.username.trim() : '';
+    if (plat && uname && uname.length <= 64 && /^[A-Za-z0-9_-]+$/.test(uname)) {
+      externalSource = {
+        platform: plat,
+        username: uname,
+        perfType:
+          typeof es.perfType === 'string' && es.perfType.trim()
+            ? es.perfType.trim().slice(0, 64)
+            : 'blitz,rapid,classical',
+        maxGames: Math.round(clampNum(es.maxGames, 40, 1, 100)),
+        lastSyncedAt: clampNum(es.lastSyncedAt, Date.now(), 0, Number.MAX_SAFE_INTEGER),
+      };
+    }
+  }
+
   return {
     id: raw.id.trim(),
     name: raw.name.trim(),
@@ -1115,6 +1135,7 @@ function sanitizeOpponentProfile(raw: unknown): OpponentProfile | null {
     isSelf: typeof raw.isSelf === 'boolean' ? raw.isSelf : undefined,
     avatarBadge: typeof raw.avatarBadge === 'string' ? raw.avatarBadge : undefined,
     eraOrRating: typeof raw.eraOrRating === 'string' ? raw.eraOrRating : undefined,
+    externalSource,
     sourceGamesCount: Math.max(0, Math.floor(clampNum(raw.sourceGamesCount, 0, 0, 100_000))),
     analyzedGamesCount: Math.max(0, Math.floor(clampNum(raw.analyzedGamesCount, 0, 0, 100_000))),
     estimatedElo: Math.round(clampNum(raw.estimatedElo, 1500, 600, 3200)),

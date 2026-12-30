@@ -3,6 +3,7 @@ import type { Color, GameRecord, MoveNode, PieceSymbol, Square } from '../types/
 import type {
   BookMoveEntry,
   ColorRecordStats,
+  ExternalAccountBinding,
   OpeningLineSummary,
   OpponentProfile,
   OpponentPuzzle,
@@ -213,6 +214,7 @@ export interface BuildProfileOptions {
   isSelf?: boolean;
   avatarBadge?: string;
   eraOrRating?: string;
+  externalSource?: ExternalAccountBinding;
 }
 
 export function buildOpponentProfile(
@@ -1059,6 +1061,7 @@ export function buildOpponentProfile(
     isSelf: opts.isSelf,
     avatarBadge: opts.avatarBadge,
     eraOrRating: opts.eraOrRating,
+    externalSource: opts.externalSource,
     sourceGamesCount: matchedEntries.length,
     analyzedGamesCount,
     estimatedElo,
@@ -1148,6 +1151,7 @@ export async function deepScanOpponentGames(
     isSelf: profile.isSelf,
     avatarBadge: profile.avatarBadge,
     eraOrRating: profile.eraOrRating,
+    externalSource: profile.externalSource,
   });
 
   return { updatedGames: nextGames, updatedProfile };

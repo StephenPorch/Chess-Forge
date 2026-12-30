@@ -10,6 +10,80 @@ export interface ExternalImportOptions {
   timeoutMs?: number;
 }
 
+/**
+ * Accepts a raw username, "@username", or full Chess.com / Lichess profile URL
+ * and extracts the clean handle.
+ */
+export function normalizeExternalUsername(
+  raw: string,
+  platform?: 'lichess' | 'chesscom'
+): string {
+  let s = raw.trim();
+  if (!s) return '';
+
+  // Strip full profile URLs like https://www.chess.com/member/hikaru or https://lichess.org/@/DrNykterstein
+  const chessComMatch = s.match(/(?:https?:\/\/)?(?:www\.)?chess\.com\/(?:member|players)\/([^/?#\s]+)/i);
+  if (chessComMatch) {
+    s = decodeURIComponent(chessComMatch[1]);
+  } else {
+    const lichessMatch = s.match(/(?:https?:\/\/)?(?:www\.)?lichess\.org\/@\/([^/?#\s]+)/i);
+    if (lichessMatch) {
+      s = decodeURIComponent(lichessMatch[1]);
+    }
+  }
+
+  if (s.startsWith('@')) s = s.slice(1);
+  if (platform === 'chesscom') {
+    return s.trim();
+  }
+  return s.trim();
+}
+
+/**
+ * Stable content-based deduplication key so re-syncing Chess.com / Lichess never duplicates games
+ * even though parseMultiPgn assigns fresh random IDs.
+ */
+export function getGameDedupeKey(g: GameRecord): string {
+  const link = (g.headers?.Link || g.headers?.GameURL || '').trim().toLowerCase();
+  if (/^https?:\/\/(?:www\.)?chess\.com\/game\//i.test(link)) {
+    return `url:${link.split('?')[0]}`;
+  }
+  const site = (g.site || g.headers?.Site || '').trim().toLowerCase();
+  if (/^https?:\/\/lichess\.org\/[a-z0-9]{8,12}/i.test(site)) {
+    return `url:${site.split('?')[0]}`;
+  }
+  const moves = g.mainlineIds
+    .slice(1, 31)
+    .map((id) => g.nodes[id]?.uci ?? '')
+    .join(',');
+  return `sig:${g.white.trim().toLowerCase()}|${g.black.trim().toLowerCase()}|${(g.date || '').trim()}|${(g.result || '*').trim()}|${moves}`;
+}
+
+/**
+ * Merges incoming games into existing library without content duplicates.
+ * Preserves existing analyzed games and returns both merged list and newly added games.
+ */
+export function mergeGamesWithoutDuplicates(
+  existing: GameRecord[],
+  incoming: GameRecord[]
+): { merged: GameRecord[]; added: GameRecord[] } {
+  const seenIds = new Set<string>();
+  const seenKeys = new Set<string>();
+  for (const g of existing) {
+    seenIds.add(g.id);
+    seenKeys.add(getGameDedupeKey(g));
+  }
+  const added: GameRecord[] = [];
+  for (const g of incoming) {
+    const key = getGameDedupeKey(g);
+    if (seenIds.has(g.id) || seenKeys.has(key)) continue;
+    seenIds.add(g.id);
+    seenKeys.add(key);
+    added.push(g);
+  }
+  return { merged: [...added, ...existing], added };
+}
+
 const DEFAULT_FETCH_TIMEOUT_MS = 20_000;
 const MAX_CHESSCOM_ARCHIVES = 24;
 
@@ -140,7 +214,7 @@ async function fetchAndReadWithTimeout<T>(
 }
 
 export async function importExternalGames(opts: ExternalImportOptions): Promise<GameRecord[]> {
-  const username = opts.username.trim();
+  const username = normalizeExternalUsername(opts.username, opts.platform);
   const maxGames = Math.min(Math.max(Math.round(opts.maxGames ?? 20), 1), 100);
   const timeoutMs = opts.timeoutMs ?? DEFAULT_FETCH_TIMEOUT_MS;
 
@@ -225,7 +299,12 @@ export async function importExternalGames(opts: ExternalImportOptions): Promise<
   const pgns: string[] = [];
   const allowedPerfs =
     opts.perfType && opts.perfType !== 'all'
-      ? new Set(opts.perfType.split(',').map((s) => s.trim()))
+      ? new Set(
+          opts.perfType
+            .split(',')
+            .map((s) => s.trim())
+            .flatMap((s) => (s === 'classical' ? ['classical', 'rapid', 'daily'] : [s]))
+        )
       : null;
 
   // Fetch from most recent month backwards (capped to avoid excessive sequential requests)

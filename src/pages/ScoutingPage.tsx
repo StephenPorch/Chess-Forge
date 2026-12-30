@@ -7,8 +7,11 @@ import {
   CheckCircle2,
   Cpu,
   Crosshair,
+  Globe,
   Lightbulb,
+  Loader2,
   Plus,
+  RefreshCw,
   ShieldCheck,
   Sparkles,
   Square as SquareIcon,
@@ -20,14 +23,24 @@ import {
   UserCheck,
 } from 'lucide-react';
 import type { BoardArrow, Color, GameRecord, PieceSymbol, Square, UserPreferences } from '../types/chess';
-import type { OpeningLineSummary, OpponentProfile, OpponentPuzzle } from '../types/scouting';
-import { loadEcoDictionary } from '../chess/eco';
+import type {
+  ExternalAccountBinding,
+  OpeningLineSummary,
+  OpponentProfile,
+  OpponentPuzzle,
+} from '../types/scouting';
+import { detectGameEco, loadEcoDictionary } from '../chess/eco';
 import { parseMultiPgn } from '../chess/pgnParser';
 import {
   buildOpponentProfile,
   deepScanOpponentGames,
   extractPlayerCandidates,
 } from '../engine/styleProfiler';
+import {
+  importExternalGames,
+  mergeGamesWithoutDuplicates,
+  normalizeExternalUsername,
+} from '../storage/externalImport';
 import { loadLegendPresets, type LegendBundleItem } from '../storage/legendsLoader';
 import { formatSan } from '../utils/notation';
 import { playChessSound } from '../utils/sound';
@@ -83,9 +96,20 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
 
   // Create dossier modal state
   const [createOpen, setCreateOpen] = useState(false);
+  const [createTab, setCreateTab] = useState<'online' | 'library'>('online');
+  const [extPlatform, setExtPlatform] = useState<'chesscom' | 'lichess'>('chesscom');
+  const [extUsername, setExtUsername] = useState('');
+  const [extMaxGames, setExtMaxGames] = useState(40);
+  const [extPerfType, setExtPerfType] = useState('blitz,rapid,classical');
+  const [extBusyText, setExtBusyText] = useState<string | null>(null);
   const [newPlayerName, setNewPlayerName] = useState('');
   const [newIsSelf, setNewIsSelf] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+
+  // Sync linked external profile state
+  const [syncingProfileId, setSyncingProfileId] = useState<string | null>(null);
+  const [syncBanner, setSyncBanner] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const externalAbortRef = useRef<AbortController | null>(null);
 
   // Deep scan progress state
   const [scanProgress, setScanProgress] = useState<{
@@ -112,8 +136,17 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
     return () => {
       cancelled = true;
       scanAbortRef.current?.abort();
+      externalAbortRef.current?.abort();
     };
   }, []);
+
+  useEffect(() => {
+    if (!createOpen && extBusyText) {
+      externalAbortRef.current?.abort();
+      externalAbortRef.current = null;
+      setExtBusyText(null);
+    }
+  }, [createOpen, extBusyText]);
 
   // Merge user-saved profiles and legend presets (if user scanned a legend, saved version takes priority)
   const { customProfiles, legendProfiles } = useMemo(() => {
@@ -139,6 +172,7 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
   // Reset sub-states when switching profile
   useEffect(() => {
     setActiveDrillLine(null);
+    setSyncBanner(null);
     setPuzzleIdx(0);
     setPuzzleState('solving');
     setPuzzleHintShown(false);
@@ -175,6 +209,171 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
     setCreateOpen(false);
     setNewPlayerName('');
     setNewIsSelf(false);
+  };
+
+  const handleCreateFromExternal = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    setCreateError(null);
+    const cleanUsername = normalizeExternalUsername(extUsername, extPlatform);
+    if (!cleanUsername) {
+      setCreateError('Введите ник или вставьте ссылку на профиль Chess.com / Lichess.');
+      return;
+    }
+
+    externalAbortRef.current?.abort();
+    const controller = new AbortController();
+    externalAbortRef.current = controller;
+    const platformLabel = extPlatform === 'chesscom' ? 'Chess.com' : 'Lichess';
+    setExtBusyText(`Загружаю до ${extMaxGames} партий ${cleanUsername} с ${platformLabel}...`);
+
+    try {
+      const downloaded = await importExternalGames({
+        platform: extPlatform,
+        username: cleanUsername,
+        maxGames: extMaxGames,
+        perfType: extPerfType,
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
+
+      setExtBusyText(`Определяю дебюты ECO и строю Style DNA (${downloaded.length} парт.)...`);
+      await loadEcoDictionary();
+      const enriched: GameRecord[] = [];
+      for (const g of downloaded) {
+        if (controller.signal.aborted) return;
+        const eco = await detectGameEco(g.nodes, g.mainlineIds);
+        enriched.push({ ...g, eco });
+      }
+
+      const { merged, added } = mergeGamesWithoutDuplicates(games, enriched);
+      if (added.length > 0) {
+        onSaveGamesBulk(added);
+      }
+
+      // Reuse existing linked profile ID if user re-imports the same account
+      const existingProfile = customProfiles.find(
+        (p) =>
+          (p.externalSource?.platform === extPlatform &&
+            p.externalSource.username.toLowerCase() === cleanUsername.toLowerCase()) ||
+          p.playerMatchName.toLowerCase() === cleanUsername.toLowerCase()
+      );
+
+      const binding: ExternalAccountBinding = {
+        platform: extPlatform,
+        username: cleanUsername,
+        perfType: extPerfType,
+        maxGames: extMaxGames,
+        lastSyncedAt: Date.now(),
+      };
+
+      const profile = buildOpponentProfile(merged, {
+        id: existingProfile?.id,
+        name: newIsSelf ? `${cleanUsername} (Мой профиль)` : cleanUsername,
+        playerMatchName: cleanUsername,
+        isSelf: newIsSelf,
+        avatarBadge: cleanUsername.slice(0, 2).toUpperCase(),
+        subtitle: newIsSelf
+          ? `Мой аккаунт ${platformLabel} · разбор стиля и ошибок`
+          : `Двойник игрока с ${platformLabel}`,
+        externalSource: binding,
+      });
+
+      if (profile.sourceGamesCount === 0) {
+        setCreateError(`Партии скачаны (${downloaded.length}), но ник «${cleanUsername}» не совпал с заголовками PGN.`);
+        return;
+      }
+
+      onSaveOpponent(profile);
+      setSelectedId(profile.id);
+      setCreateOpen(false);
+      setExtUsername('');
+      setNewIsSelf(false);
+      setSyncBanner({
+        kind: 'ok',
+        text: `Готово: загружено ${added.length} новых партий с ${platformLabel} (всего в профиле ${profile.sourceGamesCount}).`,
+      });
+      playChessSound('success', prefs.overlays.soundEnabled);
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      setCreateError(err instanceof Error ? err.message : `Не удалось загрузить партии с ${platformLabel}.`);
+    } finally {
+      if (externalAbortRef.current === controller) {
+        externalAbortRef.current = null;
+        setExtBusyText(null);
+      }
+    }
+  };
+
+  const handleSyncExternalProfile = async () => {
+    if (!activeProfile?.externalSource) return;
+    const src = activeProfile.externalSource;
+    const platformLabel = src.platform === 'chesscom' ? 'Chess.com' : 'Lichess';
+
+    externalAbortRef.current?.abort();
+    const controller = new AbortController();
+    externalAbortRef.current = controller;
+    setSyncingProfileId(activeProfile.id);
+    setSyncBanner(null);
+
+    try {
+      const downloaded = await importExternalGames({
+        platform: src.platform,
+        username: src.username,
+        maxGames: src.maxGames,
+        perfType: src.perfType,
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
+
+      await loadEcoDictionary();
+      const enriched: GameRecord[] = [];
+      for (const g of downloaded) {
+        if (controller.signal.aborted) return;
+        const eco = await detectGameEco(g.nodes, g.mainlineIds);
+        enriched.push({ ...g, eco });
+      }
+
+      const { merged, added } = mergeGamesWithoutDuplicates(games, enriched);
+      if (added.length > 0) {
+        onSaveGamesBulk(added);
+      }
+
+      const updatedProfile = buildOpponentProfile(merged, {
+        id: activeProfile.id,
+        name: activeProfile.name,
+        playerMatchName: activeProfile.playerMatchName,
+        subtitle: activeProfile.subtitle,
+        isLegend: activeProfile.isLegend,
+        isSelf: activeProfile.isSelf,
+        avatarBadge: activeProfile.avatarBadge,
+        eraOrRating: activeProfile.eraOrRating,
+        externalSource: {
+          ...src,
+          lastSyncedAt: Date.now(),
+        },
+      });
+
+      onSaveOpponent(updatedProfile);
+      setSyncBanner({
+        kind: 'ok',
+        text:
+          added.length > 0
+            ? `Обновлено с ${platformLabel}: +${added.length} новых партий (всего в профиле ${updatedProfile.sourceGamesCount}).`
+            : `Новых партий на ${platformLabel} нет — профиль актуален (${updatedProfile.sourceGamesCount} парт.).`,
+      });
+      playChessSound('success', prefs.overlays.soundEnabled);
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      setSyncBanner({
+        kind: 'err',
+        text: err instanceof Error ? err.message : `Ошибка обновления с ${platformLabel}.`,
+      });
+    } finally {
+      if (externalAbortRef.current === controller) {
+        externalAbortRef.current = null;
+        setSyncingProfileId(null);
+      }
+    }
   };
 
   const handleDeepScan = async () => {
@@ -310,11 +509,12 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
             type="button"
             onClick={() => {
               setCreateError(null);
+              setCreateTab('online');
               setCreateOpen(true);
             }}
             className="cf-btn cf-btn-primary w-full py-2 text-xs"
           >
-            <Plus className="h-4 w-4" /> Создать досье из PGN
+            <Plus className="h-4 w-4" /> Создать двойника / досье
           </button>
         </div>
 
@@ -424,6 +624,15 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
                     <span className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]">
                       ~{activeProfile.estimatedElo} Elo
                     </span>
+                    {activeProfile.externalSource && (
+                      <span
+                        className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-0.5 font-mono text-[10px] text-[var(--text-secondary)]"
+                        title={`Последняя синхронизация: ${new Date(activeProfile.externalSource.lastSyncedAt).toLocaleString('ru-RU')}`}
+                      >
+                        <Globe className="h-3 w-3 text-[var(--accent-emerald)]" />
+                        {activeProfile.externalSource.platform === 'chesscom' ? 'Chess.com' : 'Lichess'} · @{activeProfile.externalSource.username}
+                      </span>
+                    )}
                   </div>
                   {activeProfile.subtitle && (
                     <div className="text-xs text-[var(--text-muted)]">{activeProfile.subtitle}</div>
@@ -436,6 +645,20 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
 
               {/* Primary CTAs */}
               <div className="flex flex-wrap items-center gap-2 xl:shrink-0">
+                {activeProfile.externalSource && (
+                  <button
+                    type="button"
+                    disabled={syncingProfileId === activeProfile.id}
+                    onClick={handleSyncExternalProfile}
+                    className="cf-btn text-xs"
+                    title={`Догрузить свежие партии с ${activeProfile.externalSource.platform === 'chesscom' ? 'Chess.com' : 'Lichess'} без дубликатов`}
+                  >
+                    <RefreshCw
+                      className={`h-3.5 w-3.5 ${syncingProfileId === activeProfile.id ? 'animate-spin text-[var(--accent-primary)]' : ''}`}
+                    />
+                    {syncingProfileId === activeProfile.id ? 'Обновляю...' : 'Обновить партии'}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setLlmBriefOpen((v) => !v)}
@@ -471,6 +694,25 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
                 </button>
               </div>
             </div>
+
+            {syncBanner && (
+              <div
+                className={`mt-3 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
+                  syncBanner.kind === 'ok'
+                    ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
+                    : 'border-red-500/35 bg-red-500/10 text-red-300'
+                }`}
+              >
+                <span>{syncBanner.text}</span>
+                <button
+                  type="button"
+                  onClick={() => setSyncBanner(null)}
+                  className="shrink-0 text-[11px] opacity-75 hover:opacity-100"
+                >
+                  ✕
+                </button>
+              </div>
+            )}
 
             {llmBriefOpen && (
               <div className="mt-4">
@@ -991,91 +1233,246 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
       {/* CREATE DOSSIER MODAL */}
       <ModalDialog
         open={createOpen}
-        title="Создать досье соперника (или личный профиль)"
+        title="Создать двойника / досье игрока"
         onClose={() => setCreateOpen(false)}
       >
         <div className="space-y-4">
-          <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-            Выберите игрока из уже загруженных в библиотеку PGN-партий или введите часть фамилии/ника. Чем больше партий (5–50+), тем точнее дебютное дерево и мимикрия.
-          </p>
-
-          <div>
-            <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
-              Имя / ник игрока
-            </label>
-            <input
-              type="text"
-              value={newPlayerName}
-              onChange={(e) => setNewPlayerName(e.target.value)}
-              placeholder="Например: DrNykterstein, Paul Morphy или ваш ник"
-              className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 text-sm outline-none focus:border-[var(--accent-primary)]"
-            />
-          </div>
-
-          <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--text-secondary)]">
-            <input
-              type="checkbox"
-              checked={newIsSelf}
-              onChange={(e) => setNewIsSelf(e.target.checked)}
-              className="accent-[var(--accent-primary)]"
-            />
-            <UserCheck className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-            Это мои партии (собирать задачи из моих зевков для работы над ошибками)
-          </label>
-
-          {playerCandidates.length > 0 && (
-            <div className="space-y-2">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                Игроки в вашей библиотеке ({playerCandidates.length})
-              </div>
-              <div className="flex max-h-44 flex-wrap gap-1.5 overflow-y-auto rounded-xl bg-[var(--bg-primary)] p-2.5">
-                {playerCandidates.slice(0, 24).map((cand) => (
-                  <button
-                    key={cand.name}
-                    type="button"
-                    onClick={() => setNewPlayerName(cand.name)}
-                    className={`cf-btn px-2.5 py-1 text-xs ${
-                      newPlayerName.toLowerCase() === cand.name.toLowerCase() ? 'cf-chip-active' : ''
-                    }`}
-                  >
-                    <span>{cand.name}</span>
-                    <span className="font-mono text-[10px] opacity-70">({cand.total})</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {createError && (
-            <div className="rounded-lg border border-red-500/35 bg-red-500/10 p-3 text-xs text-red-400">
-              {createError}
-            </div>
-          )}
-
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3">
+          {/* Mode Switch: 1-Click Chess.com/Lichess vs Existing PGN Library */}
+          <div className="grid grid-cols-1 gap-1.5 rounded-xl bg-[var(--bg-elevated)] p-1 sm:grid-cols-2">
             <button
               type="button"
               onClick={() => {
-                setCreateOpen(false);
-                onOpenImport();
+                setCreateTab('online');
+                setCreateError(null);
               }}
-              className="cf-btn text-xs"
+              className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition ${
+                createTab === 'online'
+                  ? 'bg-[var(--bg-surface)] text-[var(--accent-primary)] shadow-sm'
+                  : 'text-[var(--text-muted)]'
+              }`}
             >
-              <Upload className="h-3.5 w-3.5" /> Импортировать новые PGN
+              <Globe className="h-3.5 w-3.5 shrink-0" />
+              Сразу с Chess.com / Lichess
             </button>
-            <div className="ml-auto flex flex-wrap gap-2">
-              <button type="button" onClick={() => setCreateOpen(false)} className="cf-btn text-xs">
-                Отмена
-              </button>
-              <button
-                type="button"
-                onClick={() => handleCreateProfile()}
-                className="cf-btn cf-btn-primary text-xs"
-              >
-                Построить досье
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setCreateTab('library');
+                setCreateError(null);
+              }}
+              className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition ${
+                createTab === 'library'
+                  ? 'bg-[var(--bg-surface)] text-[var(--accent-primary)] shadow-sm'
+                  : 'text-[var(--text-muted)]'
+              }`}
+            >
+              <BookOpen className="h-3.5 w-3.5 shrink-0" />
+              Из библиотеки PGN ({playerCandidates.length})
+            </button>
           </div>
+
+          {createTab === 'online' ? (
+            <form onSubmit={handleCreateFromExternal} className="space-y-3.5">
+              <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                Введите ник (или ссылку на профиль) — ChessForge сам скачает последние партии, сохранит их без дубликатов, построит Style DNA, дебютную книгу и привяжет аккаунт для обновлений в 1 клик.
+              </p>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setExtPlatform('chesscom')}
+                  className={`cf-btn py-2 text-xs ${extPlatform === 'chesscom' ? 'cf-chip-active' : ''}`}
+                >
+                  Chess.com
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setExtPlatform('lichess')}
+                  className={`cf-btn py-2 text-xs ${extPlatform === 'lichess' ? 'cf-chip-active' : ''}`}
+                >
+                  Lichess.org
+                </button>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
+                  Ник или ссылка на профиль
+                </label>
+                <input
+                  type="text"
+                  value={extUsername}
+                  onChange={(e) => setExtUsername(e.target.value)}
+                  placeholder={
+                    extPlatform === 'chesscom'
+                      ? 'Например: Hikaru или https://www.chess.com/member/hikaru'
+                      : 'Например: DrNykterstein или https://lichess.org/@/DrNykterstein'
+                  }
+                  disabled={Boolean(extBusyText)}
+                  className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 text-sm outline-none focus:border-[var(--accent-primary)]"
+                  required
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                    Выборка партий
+                  </label>
+                  <select
+                    value={extMaxGames}
+                    onChange={(e) => setExtMaxGames(Number(e.target.value))}
+                    disabled={Boolean(extBusyText)}
+                    className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-2 text-xs"
+                  >
+                    <option value={25}>Последние 25 (быстро)</option>
+                    <option value={40}>Последние 40 (оптимально)</option>
+                    <option value={75}>Последние 75 (точный дебют)</option>
+                    <option value={100}>Последние 100 (максимум)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                    Контроль времени
+                  </label>
+                  <select
+                    value={extPerfType}
+                    onChange={(e) => setExtPerfType(e.target.value)}
+                    disabled={Boolean(extBusyText)}
+                    className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-2 text-xs"
+                  >
+                    <option value="blitz,rapid,classical">Блиц + Рапид + Классика</option>
+                    <option value="all">Все контроли (вкл. пулю и переписку)</option>
+                    <option value="rapid,classical">Только Рапид и Классика</option>
+                    <option value="blitz">Только Блиц</option>
+                    <option value="bullet">Только Пуля</option>
+                  </select>
+                </div>
+              </div>
+
+              <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--text-secondary)]">
+                <input
+                  type="checkbox"
+                  checked={newIsSelf}
+                  onChange={(e) => setNewIsSelf(e.target.checked)}
+                  disabled={Boolean(extBusyText)}
+                  className="accent-[var(--accent-primary)]"
+                />
+                <UserCheck className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />
+                Это мой профиль (собирать задачи из моих зевков)
+              </label>
+
+              {extBusyText && (
+                <div className="flex items-center gap-2 rounded-lg border border-[var(--accent-primary)]/35 bg-[var(--accent-primary-soft)] p-3 text-xs text-[var(--accent-primary)]">
+                  <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                  <span>{extBusyText}</span>
+                </div>
+              )}
+
+              {createError && (
+                <div className="rounded-lg border border-red-500/35 bg-red-500/10 p-3 text-xs text-red-400">
+                  {createError}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--border-subtle)] pt-3">
+                <button type="button" onClick={() => setCreateOpen(false)} className="cf-btn text-xs">
+                  Отмена
+                </button>
+                <button
+                  type="submit"
+                  disabled={Boolean(extBusyText) || !extUsername.trim()}
+                  className="cf-btn cf-btn-primary text-xs"
+                >
+                  {extBusyText && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  Скачать и создать двойника
+                </button>
+              </div>
+            </form>
+          ) : (
+            <div className="space-y-4">
+              <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                Выберите игрока из уже загруженных в библиотеку PGN-партий или введите часть фамилии/ника.
+              </p>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
+                  Имя / ник игрока
+                </label>
+                <input
+                  type="text"
+                  value={newPlayerName}
+                  onChange={(e) => setNewPlayerName(e.target.value)}
+                  placeholder="Например: DrNykterstein, Paul Morphy или ваш ник"
+                  className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 text-sm outline-none focus:border-[var(--accent-primary)]"
+                />
+              </div>
+
+              <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--text-secondary)]">
+                <input
+                  type="checkbox"
+                  checked={newIsSelf}
+                  onChange={(e) => setNewIsSelf(e.target.checked)}
+                  className="accent-[var(--accent-primary)]"
+                />
+                <UserCheck className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />
+                Это мои партии (собирать задачи из моих зевков для работы над ошибками)
+              </label>
+
+              {playerCandidates.length > 0 && (
+                <div className="space-y-2">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                    Игроки в вашей библиотеке ({playerCandidates.length})
+                  </div>
+                  <div className="flex max-h-44 flex-wrap gap-1.5 overflow-y-auto rounded-xl bg-[var(--bg-primary)] p-2.5">
+                    {playerCandidates.slice(0, 24).map((cand) => (
+                      <button
+                        key={cand.name}
+                        type="button"
+                        onClick={() => setNewPlayerName(cand.name)}
+                        className={`cf-btn px-2.5 py-1 text-xs ${
+                          newPlayerName.toLowerCase() === cand.name.toLowerCase() ? 'cf-chip-active' : ''
+                        }`}
+                      >
+                        <span>{cand.name}</span>
+                        <span className="font-mono text-[10px] opacity-70">({cand.total})</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {createError && (
+                <div className="rounded-lg border border-red-500/35 bg-red-500/10 p-3 text-xs text-red-400">
+                  {createError}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCreateOpen(false);
+                    onOpenImport();
+                  }}
+                  className="cf-btn text-xs"
+                >
+                  <Upload className="h-3.5 w-3.5" /> Импортировать .pgn файл
+                </button>
+                <div className="ml-auto flex flex-wrap gap-2">
+                  <button type="button" onClick={() => setCreateOpen(false)} className="cf-btn text-xs">
+                    Отмена
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleCreateProfile()}
+                    className="cf-btn cf-btn-primary text-xs"
+                  >
+                    Построить досье
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </ModalDialog>
     </div>

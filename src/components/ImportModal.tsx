@@ -271,13 +271,17 @@ export const ImportModal: React.FC<ImportModalProps> = ({ open, onClose, onImpor
 
           <div>
             <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-              Ник игрока (свой или соперника)
+              Ник или ссылка на профиль
             </label>
             <input
               type="text"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder={platform === 'lichess' ? 'Например: DrNykterstein' : 'Например: Hikaru'}
+              placeholder={
+                platform === 'lichess'
+                  ? 'Например: DrNykterstein или lichess.org/@/...'
+                  : 'Например: Hikaru или chess.com/member/...'
+              }
               className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 text-sm outline-none focus:border-[var(--accent-primary)]"
               required
             />

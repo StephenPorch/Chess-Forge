@@ -88,6 +88,14 @@ export interface OpponentPuzzle {
   solved?: boolean;
 }
 
+export interface ExternalAccountBinding {
+  platform: 'chesscom' | 'lichess';
+  username: string;
+  perfType: string;
+  maxGames: number;
+  lastSyncedAt: number;
+}
+
 export interface OpponentProfile {
   id: string;
   name: string;
@@ -97,6 +105,7 @@ export interface OpponentProfile {
   isSelf?: boolean;
   avatarBadge?: string;
   eraOrRating?: string;
+  externalSource?: ExternalAccountBinding;
   sourceGamesCount: number;
   analyzedGamesCount: number;
   estimatedElo: number;

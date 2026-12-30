@@ -56,7 +56,12 @@ import {
   buildBackupPayload,
   validateBackupSnapshot,
 } from '../src/storage/db.ts';
-import { importExternalGames } from '../src/storage/externalImport.ts';
+import {
+  getGameDedupeKey,
+  importExternalGames,
+  mergeGamesWithoutDuplicates,
+  normalizeExternalUsername,
+} from '../src/storage/externalImport.ts';
 import { evalToWinPercent, formatEval, formatSan } from '../src/utils/notation.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -1475,4 +1480,97 @@ test('PWA offline precache manifest pipeline and RouteErrorBoundary are wired cl
   assert.ok(viteText.includes('precache-manifest.json'), 'vite.config.ts must emit precache-manifest.json');
   assert.ok(settingsText.includes('precache-manifest.json'), 'SettingsPage warm-up must cache lazy route chunks');
   assert.ok(appText.includes('RouteErrorBoundary'), 'App.tsx must wrap lazy routes in RouteErrorBoundary');
+});
+
+test('normalizeExternalUsername and content-based game deduplication prevent duplicate Chess.com / Lichess syncs', () => {
+  assert.equal(normalizeExternalUsername('https://www.chess.com/member/Hikaru', 'chesscom'), 'Hikaru');
+  assert.equal(normalizeExternalUsername('chess.com/players/MagnusCarlsen?tab=games', 'chesscom'), 'MagnusCarlsen');
+  assert.equal(normalizeExternalUsername('https://lichess.org/@/DrNykterstein/all', 'lichess'), 'DrNykterstein');
+  assert.equal(normalizeExternalUsername('  @GothamChess  ', 'chesscom'), 'GothamChess');
+
+  const pgn1 = `[Event "Live Chess"]
+[Site "Chess.com"]
+[Date "2026.12.20"]
+[White "Hikaru"]
+[Black "OpponentA"]
+[Result "1-0"]
+[Link "https://www.chess.com/game/live/123456789"]
+
+1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 1-0`;
+
+  const pgn2 = `[Event "Live Chess"]
+[Site "Chess.com"]
+[Date "2026.12.21"]
+[White "OpponentB"]
+[Black "Hikaru"]
+[Result "0-1"]
+[Link "https://www.chess.com/game/live/987654321"]
+
+1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 0-1`;
+
+  const [existingAnalyzed] = parseMultiPgn(pgn1, 'chesscom');
+  existingAnalyzed.analyzed = true;
+  existingAnalyzed.whiteAccuracy = 94;
+
+  // Fresh re-download assigns new random IDs for the same game URL + 1 brand new game
+  const reDownloaded = parseMultiPgn(`${pgn1}\n\n${pgn2}`, 'chesscom');
+  assert.notEqual(reDownloaded[0].id, existingAnalyzed.id);
+  assert.equal(getGameDedupeKey(reDownloaded[0]), getGameDedupeKey(existingAnalyzed));
+
+  const { merged, added } = mergeGamesWithoutDuplicates([existingAnalyzed], reDownloaded);
+  assert.equal(added.length, 1, 'only the genuinely new game should be added');
+  assert.equal(merged.length, 2, 'merged library must contain 2 unique games');
+  const keptOld = merged.find((g) => g.id === existingAnalyzed.id);
+  assert.equal(keptOld?.analyzed, true, 'existing analyzed game metadata must be preserved');
+});
+
+test('OpponentProfile externalSource binding persists through buildOpponentProfile and backup validation', () => {
+  const [g] = parseMultiPgn(`[Event "Live Chess"]
+[White "Hikaru"]
+[Black "Opponent"]
+[WhiteElo "2900"]
+[Result "1-0"]
+
+1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 1-0`, 'chesscom');
+
+  const profile = buildOpponentProfile([g], {
+    name: 'Hikaru',
+    playerMatchName: 'Hikaru',
+    externalSource: {
+      platform: 'chesscom',
+      username: 'Hikaru',
+      perfType: 'blitz,rapid,classical',
+      maxGames: 40,
+      lastSyncedAt: 1700000000000,
+    },
+  });
+
+  assert.equal(profile.externalSource?.platform, 'chesscom');
+  assert.equal(profile.externalSource?.username, 'Hikaru');
+
+  const validSnap = validateBackupSnapshot({
+    version: 3,
+    games: [g],
+    opponents: [profile],
+  });
+  assert.equal(validSnap.opponents?.[0]?.externalSource?.platform, 'chesscom');
+  assert.equal(validSnap.opponents?.[0]?.externalSource?.username, 'Hikaru');
+  assert.equal(validSnap.opponents?.[0]?.externalSource?.maxGames, 40);
+
+  // Invalid externalSource username should be safely stripped without crashing the profile
+  const badBindingProfile = structuredClone(profile);
+  badBindingProfile.externalSource = {
+    platform: 'chesscom',
+    username: '../evil?hack=1',
+    perfType: 'all',
+    maxGames: 40,
+    lastSyncedAt: Date.now(),
+  };
+  const sanitizedSnap = validateBackupSnapshot({
+    version: 3,
+    games: [g],
+    opponents: [badBindingProfile],
+  });
+  assert.equal(sanitizedSnap.opponents?.length, 1);
+  assert.equal(sanitizedSnap.opponents?.[0]?.externalSource, undefined);
 });

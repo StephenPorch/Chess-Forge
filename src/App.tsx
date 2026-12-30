@@ -38,6 +38,7 @@ import {
   saveWoodpeckerSet,
   type ValidatedBackupSnapshot,
 } from './storage/db';
+import { mergeGamesWithoutDuplicates } from './storage/externalImport';
 import { extractBlunderPuzzlesFromGame } from './training/blunderConverter';
 import { applyBoardTheme, applyColorScheme } from './utils/theme';
 import { ImportModal } from './components/ImportModal';
@@ -181,12 +182,9 @@ export const App: React.FC = () => {
   };
 
   const handleSaveGamesBulk = (added: GameRecord[]) => {
-    setGames((prev) => {
-      const existingIds = new Set(prev.map((g) => g.id));
-      const fresh = added.filter((g) => !existingIds.has(g.id));
-      return [...fresh, ...prev];
-    });
-    saveGamesBulk(added);
+    const { added: uniqueAdded } = mergeGamesWithoutDuplicates(games, added);
+    setGames((prev) => mergeGamesWithoutDuplicates(prev, added).merged);
+    if (uniqueAdded.length > 0) saveGamesBulk(uniqueAdded);
   };
 
   const handleImportedGames = (imported: GameRecord[]) => {

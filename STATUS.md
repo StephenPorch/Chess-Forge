@@ -1,6 +1,6 @@
 # STATUS.md — ChessForge
 
-- **Текущая версия:** `v1.1.1` (мобильный адаптив 360px+ и touch-scroll доски, SW `chessforge-v1.1.2`)
+- **Текущая версия:** `v1.1.2` (1-шаговый двойник и синхронизация Chess.com / Lichess без дублей, мобильный адаптив `360px+`, SW `chessforge-v1.1.3`)
 - **Репозиторий / PWA:** `https://github.com/StephenPorch/Chess-Forge` · `https://stephenporch.github.io/Chess-Forge/` · локально в 1 клик `Запустить ChessForge.cmd` (`http://127.0.0.1:4173/`)
 - **Последнее обновление:** 2026-12-30
 
