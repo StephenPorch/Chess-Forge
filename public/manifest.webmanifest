@@ -1,0 +1,18 @@
+{
+  "name": "ChessForge — Шахматный тренажёр",
+  "short_name": "ChessForge",
+  "description": "Офлайн шахматный тренажёр: PGN-анализ, скаутинг и мимикрия соперников, дебюты, тактика, этюды и уроки",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#111317",
+  "theme_color": "#111317",
+  "lang": "ru",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='40' fill='%23111317'/%3E%3Cpath d='M63 150h66v-15H63v15zm9-24h48c0-18-12-27-12-45 0-9 6-15 15-18l6-9-15-6-9-15-12 9c-15 6-27 21-30 39l15 6 9-12c3 15-15 24-15 51z' fill='%23d99b38'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

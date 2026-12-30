@@ -1,0 +1,207 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Color scheme reflection per Modern Web Guidance */
+:root {
+  color-scheme: light dark;
+
+  &:has(> head > meta[name='color-scheme'][content='dark']) {
+    color-scheme: dark;
+  }
+  &:has(> head > meta[name='color-scheme'][content='light']) {
+    color-scheme: light;
+  }
+
+  --bg-primary: light-dark(#f4f1ea, #101318);
+  --bg-surface: light-dark(#ffffff, #171b22);
+  --bg-elevated: light-dark(#ece8de, #202631);
+  --bg-hover: light-dark(#e3ded1, #272e3b);
+  --border-subtle: light-dark(#d8d2c5, #2a3140);
+  --border-strong: light-dark(#beb6a6, #3b4558);
+
+  --text-primary: light-dark(#191d24, #edf0f5);
+  --text-secondary: light-dark(#454d5c, #b5bece);
+  --text-muted: light-dark(#6b7280, #7d8799);
+
+  --accent-primary: light-dark(#b37314, #dfa13e);
+  --accent-primary-soft: light-dark(rgb(179 115 20 / 0.14), rgb(223 161 62 / 0.16));
+  --accent-emerald: light-dark(#1b8259, #36b984);
+  --accent-emerald-soft: light-dark(rgb(27 130 89 / 0.14), rgb(54 185 132 / 0.16));
+  --accent-crimson: light-dark(#c53636, #e55b5b);
+  --accent-crimson-soft: light-dark(rgb(197 54 54 / 0.14), rgb(229 91 91 / 0.18));
+  --accent-azure: light-dark(#2469c4, #559df6);
+  --accent-azure-soft: light-dark(rgb(36 105 196 / 0.14), rgb(85 157 246 / 0.16));
+
+  /* Default board palette (Walnut Studio) */
+  --sq-light: #e5d2b5;
+  --sq-dark: #a67c52;
+  --sq-last-light: #e6d87e;
+  --sq-last-dark: #b9a446;
+  --sq-select: rgb(223 161 62 / 0.55);
+}
+
+[data-board-theme='slate'] {
+  --sq-light: #d7dfe8;
+  --sq-dark: #6b819b;
+  --sq-last-light: #d7e39c;
+  --sq-last-dark: #8ba866;
+}
+
+[data-board-theme='emerald'] {
+  --sq-light: #e8e9d5;
+  --sq-dark: #6f9468;
+  --sq-last-light: #e6e78a;
+  --sq-last-dark: #97b04f;
+}
+
+@layer base {
+  html,
+  body {
+    margin: 0;
+    min-block-size: 100dvh;
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  svg {
+    display: block;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+
+  :where(button, a, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+  }
+}
+
+/* Scrollable containers stability */
+.cf-scroll {
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+
+.cf-scroll::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+.cf-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.cf-scroll::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
+
+/* Native <dialog> best practices */
+dialog.cf-dialog {
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  max-inline-size: min(94dvw, 720px);
+  max-block-size: 88dvh;
+  box-shadow: 0 24px 72px rgb(0 0 0 / 0.55);
+}
+
+dialog.cf-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.cf-dialog::backdrop {
+  background: rgb(5 7 12 / 0.72);
+  backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Surface utility helpers */
+.font-chess {
+  font-family: 'Inter', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.cf-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+}
+
+.cf-elevated {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+}
+
+.cf-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.85rem;
+  border-radius: 9px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: 0.84rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 80ms ease;
+  user-select: none;
+}
+
+.cf-btn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
+}
+
+.cf-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.cf-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.cf-btn-primary {
+  background: var(--accent-primary);
+  border-color: transparent;
+  color: #121212;
+  font-weight: 600;
+}
+
+.cf-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+  background: var(--accent-primary);
+  border-color: transparent;
+}
+
+.cf-btn-ghost {
+  background: transparent;
+  border-color: transparent;
+}
+
+.cf-btn-ghost:hover:not(:disabled) {
+  background: var(--bg-elevated);
+  border-color: var(--border-subtle);
+}
+
+.cf-chip-active {
+  background: var(--accent-primary-soft);
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+}
