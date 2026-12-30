@@ -153,35 +153,35 @@ export const ImportModal: React.FC<ImportModalProps> = ({ open, onClose, onImpor
   return (
     <ModalDialog open={open} title="Импорт партий (PGN / FEN / Lichess / Chess.com)" onClose={onClose}>
       {/* Tabs */}
-      <div className="mb-4 flex gap-1.5 rounded-xl bg-[var(--bg-elevated)] p-1">
+      <div className="mb-4 grid grid-cols-1 gap-1.5 rounded-xl bg-[var(--bg-elevated)] p-1 sm:grid-cols-3">
         <button
           type="button"
           onClick={() => { setTab('text'); setError(null); }}
-          className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition ${
+          className={`flex items-center justify-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold transition ${
             tab === 'text' ? 'bg-[var(--bg-surface)] text-[var(--accent-primary)] shadow-sm' : 'text-[var(--text-muted)]'
           }`}
         >
-          <FileText className="h-3.5 w-3.5" />
+          <FileText className="h-3.5 w-3.5 shrink-0" />
           Текст PGN / FEN
         </button>
         <button
           type="button"
           onClick={() => { setTab('file'); setError(null); }}
-          className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition ${
+          className={`flex items-center justify-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold transition ${
             tab === 'file' ? 'bg-[var(--bg-surface)] text-[var(--accent-primary)] shadow-sm' : 'text-[var(--text-muted)]'
           }`}
         >
-          <Upload className="h-3.5 w-3.5" />
+          <Upload className="h-3.5 w-3.5 shrink-0" />
           Файлы .pgn
         </button>
         <button
           type="button"
           onClick={() => { setTab('online'); setError(null); }}
-          className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition ${
+          className={`flex items-center justify-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold transition ${
             tab === 'online' ? 'bg-[var(--bg-surface)] text-[var(--accent-primary)] shadow-sm' : 'text-[var(--text-muted)]'
           }`}
         >
-          <Globe className="h-3.5 w-3.5" />
+          <Globe className="h-3.5 w-3.5 shrink-0" />
           Lichess / Chess.com
         </button>
       </div>
@@ -283,7 +283,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({ open, onClose, onImpor
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
                 Количество партий

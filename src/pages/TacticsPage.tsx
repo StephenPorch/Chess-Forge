@@ -410,9 +410,9 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
     activeWpSet.currentPuzzleIndex >= activeWpSet.puzzleIds.length;
 
   return (
-    <div className="mx-auto grid min-h-0 w-full max-w-[1520px] flex-1 grid-cols-1 items-start gap-5 p-4 lg:grid-cols-[296px_minmax(0,1fr)_356px] lg:p-5">
+    <div className="mx-auto grid min-h-0 w-full max-w-[1520px] flex-1 grid-cols-1 items-start gap-4 p-3 sm:gap-5 sm:p-4 lg:grid-cols-[296px_minmax(0,1fr)_356px] lg:p-5">
       {/* LEFT: Modes, Theme Filters & Woodpecker Sets */}
-      <aside className="cf-card flex flex-col gap-4 p-4 lg:h-[676px] lg:overflow-y-auto">
+      <aside className="cf-card order-3 flex min-w-0 flex-col gap-4 p-4 lg:order-1 lg:h-[676px] lg:overflow-y-auto">
         <div>
           <h2 className="text-sm font-semibold">Тактический тренажёр</h2>
           <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
@@ -436,7 +436,7 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
                 setMode(tab.id);
                 pickNext(tab.id);
               }}
-              className={`rounded-lg px-1.5 py-1.5 text-[11px] font-semibold transition ${
+              className={`truncate rounded-lg px-1.5 py-1.5 text-[11px] font-semibold transition ${
                 mode === tab.id
                   ? 'bg-[var(--bg-surface)] text-[var(--accent-primary)] shadow-sm'
                   : 'text-[var(--text-muted)]'
@@ -595,17 +595,17 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
       </aside>
 
       {/* CENTER: Tactical Board + Single-Row Controls */}
-      <section className="flex min-w-0 flex-col items-center justify-start">
-        <div className="w-full max-w-[min(100%,620px)] space-y-2.5">
+      <section className="order-1 flex min-w-0 flex-col items-center justify-start lg:order-2">
+        <div className="w-full min-w-0 max-w-[min(100%,620px)] space-y-2.5">
           {/* Top prompt strip */}
-          <div className="flex items-center justify-between px-1 text-xs">
-            <div className="flex items-center gap-2 font-semibold">
+          <div className="flex items-center justify-between gap-2 px-1 text-xs">
+            <div className="flex min-w-0 items-center gap-2 font-semibold">
               <span
-                className={`h-3 w-3 rounded-sm border ${
+                className={`h-3 w-3 shrink-0 rounded-sm border ${
                   orientation === 'w' ? 'border-slate-500 bg-[#f4f1ea]' : 'border-slate-500 bg-[#1c2028]'
                 }`}
               />
-              <span>
+              <span className="truncate">
                 {currentPuzzle
                   ? `Ход ${orientation === 'w' ? 'белых' : 'чёрных'} — найдите лучший ход`
                   : loading
@@ -614,7 +614,7 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
               </span>
             </div>
             {currentPuzzle && (
-              <span className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5 font-mono text-[11px] font-bold text-[var(--accent-primary)]">
+              <span className="shrink-0 rounded-md bg-[var(--bg-elevated)] px-2 py-0.5 font-mono text-[11px] font-bold text-[var(--accent-primary)]">
                 {currentPuzzle.rating} Elo
               </span>
             )}
@@ -635,7 +635,7 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
             />
 
             {wpCycleFinished && activeWpSet && (
-              <div className="absolute inset-0 z-30 flex items-center justify-center rounded-xl bg-black/65 backdrop-blur-[2px]">
+              <div className="absolute inset-0 z-30 flex items-center justify-center rounded-xl bg-black/65 p-3 backdrop-blur-[2px]">
                 <div className="cf-card flex max-w-sm flex-col items-center gap-3 p-6 text-center shadow-2xl">
                   <Trophy className="h-9 w-9 text-[var(--accent-primary)]" />
                   <h3 className="text-base font-bold">
@@ -667,9 +667,9 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
             )}
           </div>
 
-          {/* Single-row controls flush with board */}
+          {/* Single-row controls flush with board, wrapping cleanly on narrow screens */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 disabled={!currentPuzzle || status === 'solved'}
@@ -704,7 +704,7 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
             <button
               type="button"
               onClick={() => pickNext(mode, themeFilter, currentPuzzle?.id)}
-              className="cf-btn cf-btn-primary whitespace-nowrap px-3.5 py-1.5 text-xs"
+              className="cf-btn cf-btn-primary ml-auto whitespace-nowrap px-3.5 py-1.5 text-xs"
             >
               Следующая <ArrowRight className="h-3.5 w-3.5" />
             </button>
@@ -713,7 +713,7 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
       </section>
 
       {/* RIGHT: Feedback, Motifs & Woodpecker Progress */}
-      <aside className="cf-card flex flex-col gap-4 p-4 lg:h-[676px] lg:overflow-y-auto">
+      <aside className="cf-card order-2 flex min-w-0 flex-col gap-4 p-4 lg:order-3 lg:h-[676px] lg:overflow-y-auto">
         <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
           <div className="flex items-center gap-2">
             <Crosshair className="h-4 w-4 text-[var(--accent-primary)]" />
@@ -858,7 +858,7 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <button
               type="button"
               onClick={() => setWpSource('builtin')}
@@ -877,7 +877,7 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
           </div>
 
           {wpSource === 'builtin' && (
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
                   Размер сета

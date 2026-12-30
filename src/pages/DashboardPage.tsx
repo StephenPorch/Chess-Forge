@@ -112,15 +112,15 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         </div>
 
         {/* 4 KPI Strip */}
-        <div className="mt-5 grid grid-cols-2 gap-3.5 xl:grid-cols-4">
+        <div className="mt-5 grid grid-cols-2 gap-2.5 sm:gap-3.5 xl:grid-cols-4">
           <button
             type="button"
             onClick={() => onNavigate('tactics')}
-            className="cf-elevated flex items-center justify-between p-4 text-left transition hover:border-[var(--accent-primary)]"
+            className="cf-elevated flex min-w-0 items-center justify-between p-3 text-left transition hover:border-[var(--accent-primary)] sm:p-4"
           >
-            <div>
+            <div className="min-w-0">
               <div className="text-[11px] text-[var(--text-muted)]">Тактический рейтинг</div>
-              <div className="mt-1 font-mono text-2xl font-bold text-[var(--accent-primary)]">
+              <div className="mt-1 font-mono text-xl font-bold text-[var(--accent-primary)] sm:text-2xl">
                 {trainingProfile.puzzleRating}
               </div>
               <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">
@@ -133,11 +133,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           <button
             type="button"
             onClick={() => onNavigate(dueOpenings.length >= dueMistakes.length ? 'openings' : 'tactics')}
-            className="cf-elevated flex items-center justify-between p-4 text-left transition hover:border-[var(--accent-primary)]"
+            className="cf-elevated flex min-w-0 items-center justify-between p-3 text-left transition hover:border-[var(--accent-primary)] sm:p-4"
           >
-            <div>
+            <div className="min-w-0">
               <div className="text-[11px] text-[var(--text-muted)]">К повторению (SRS)</div>
-              <div className="mt-1 font-mono text-2xl font-bold text-[var(--accent-emerald)]">
+              <div className="mt-1 font-mono text-xl font-bold text-[var(--accent-emerald)] sm:text-2xl">
                 {totalDue}
               </div>
               <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">
@@ -150,16 +150,20 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('lessons')}
-            className="cf-elevated flex items-center justify-between p-4 text-left transition hover:border-[var(--accent-primary)]"
+            className="cf-elevated flex min-w-0 items-center justify-between p-3 text-left transition hover:border-[var(--accent-primary)] sm:p-4"
           >
-            <div>
+            <div className="min-w-0">
               <div className="text-[11px] text-[var(--text-muted)]">Уроки и этюды</div>
-              <div className="mt-1 font-mono text-2xl font-bold">
-                {trainingProfile.completedLessonIds.length}
-                <span className="text-sm font-normal text-[var(--text-muted)]">/24</span>
-                <span className="mx-1.5 text-sm text-[var(--border-strong)]">·</span>
-                {trainingProfile.completedStudyIds.length}
-                <span className="text-sm font-normal text-[var(--text-muted)]">/48</span>
+              <div className="mt-1 flex flex-wrap items-baseline gap-x-1 font-mono text-xl font-bold sm:text-2xl">
+                <span>
+                  {trainingProfile.completedLessonIds.length}
+                  <span className="text-xs font-normal text-[var(--text-muted)] sm:text-sm">/24</span>
+                </span>
+                <span className="text-xs text-[var(--border-strong)] sm:text-sm">·</span>
+                <span>
+                  {trainingProfile.completedStudyIds.length}
+                  <span className="text-xs font-normal text-[var(--text-muted)] sm:text-sm">/48</span>
+                </span>
               </div>
               <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">Курс и классика эндшпиля</div>
             </div>
@@ -169,13 +173,13 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('scouting')}
-            className="cf-elevated flex items-center justify-between p-4 text-left transition hover:border-[var(--accent-primary)]"
+            className="cf-elevated flex min-w-0 items-center justify-between p-3 text-left transition hover:border-[var(--accent-primary)] sm:p-4"
           >
-            <div>
+            <div className="min-w-0">
               <div className="text-[11px] text-[var(--text-muted)]">Партии и досье</div>
-              <div className="mt-1 font-mono text-2xl font-bold">
-                {games.length}
-                <span className="ml-2 text-xs font-normal text-[var(--text-muted)]">
+              <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5 font-mono text-xl font-bold sm:text-2xl">
+                <span>{games.length}</span>
+                <span className="text-xs font-normal text-[var(--text-muted)]">
                   · {opponents.filter((o) => !o.isLegend).length + 6} профилей
                 </span>
               </div>

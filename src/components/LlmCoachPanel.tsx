@@ -63,15 +63,15 @@ export const LlmCoachPanel: React.FC<LlmCoachPanelProps> = ({
 
   if (!ready) {
     return (
-      <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 text-xs">
-        <div className="flex items-center gap-2 text-[var(--text-secondary)]">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 text-xs">
+        <div className="flex min-w-0 items-center gap-2 text-[var(--text-secondary)]">
           <Bot className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
           <span>BYOK ИИ-тренер (Gemini / OpenAI) не подключён — работает 100% офлайн-комментатор.</span>
         </div>
         <button
           type="button"
           onClick={onOpenSettings}
-          className="cf-btn shrink-0 whitespace-nowrap px-2.5 py-1 text-[11px]"
+          className="cf-btn ml-auto shrink-0 whitespace-nowrap px-2.5 py-1 text-[11px]"
         >
           <KeyRound className="h-3.5 w-3.5" /> Подключить ключ
         </button>

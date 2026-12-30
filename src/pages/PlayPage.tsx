@@ -541,9 +541,9 @@ export const PlayPage: React.FC<PlayPageProps> = ({
   };
 
   return (
-    <div className="mx-auto grid min-h-0 w-full max-w-[1520px] flex-1 grid-cols-1 items-start gap-5 p-4 lg:grid-cols-[296px_minmax(0,1fr)_356px] lg:p-5">
+    <div className="mx-auto grid min-h-0 w-full max-w-[1520px] flex-1 grid-cols-1 items-start gap-4 p-3 sm:gap-5 sm:p-4 lg:grid-cols-[296px_minmax(0,1fr)_356px] lg:p-5">
       {/* LEFT: Match Setup & Opponent Style Card */}
-      <aside className="cf-card flex flex-col gap-3.5 p-4 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto">
+      <aside className="cf-card flex min-w-0 flex-col gap-3.5 p-4 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold">Настройка спарринга</h2>
           <button type="button" onClick={onGoScouting} className="cf-btn cf-btn-ghost px-2 py-1 text-[11px]">
@@ -742,7 +742,7 @@ export const PlayPage: React.FC<PlayPageProps> = ({
 
       {/* CENTER: Live Board Workspace */}
       <section className="flex min-w-0 flex-col items-center justify-start">
-        <div className="w-full max-w-[min(100%,636px)] space-y-2.5">
+        <div className="w-full min-w-0 max-w-[min(100%,636px)] space-y-2.5">
           <div className={coachEnabled ? 'pl-9' : ''}>{renderPlayerStrip(topSide)}</div>
 
           <div className="flex items-stretch gap-2">
@@ -769,7 +769,7 @@ export const PlayPage: React.FC<PlayPageProps> = ({
               />
 
               {!gameActive && history.length === 0 && (
-                <div className="absolute inset-0 z-30 flex items-center justify-center rounded-xl bg-black/50 backdrop-blur-[2px]">
+                <div className="absolute inset-0 z-30 flex items-center justify-center rounded-xl bg-black/50 p-3 backdrop-blur-[2px]">
                   <div className="cf-card flex max-w-xs flex-col items-center gap-3 p-5 text-center shadow-2xl">
                     <Swords className="h-8 w-8 text-[var(--accent-primary)]" />
                     <div className="text-sm font-bold">
@@ -793,9 +793,9 @@ export const PlayPage: React.FC<PlayPageProps> = ({
 
           <div className={coachEnabled ? 'pl-9' : ''}>{renderPlayerStrip(bottomSide)}</div>
 
-          {/* Match Action Controls — single balanced row aligned with board */}
-          <div className={`${coachEnabled ? 'pl-9' : ''} flex flex-wrap items-center justify-between gap-2`}>
-            <div className="flex items-center gap-1.5">
+          {/* Match Action Controls — single balanced row on desktop, clean wrap on mobile */}
+          <div className={`${coachEnabled ? 'sm:pl-9' : ''} flex flex-wrap items-center justify-between gap-2`}>
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={handleTakeback}
@@ -823,7 +823,7 @@ export const PlayPage: React.FC<PlayPageProps> = ({
               </button>
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="ml-auto flex flex-wrap items-center gap-1.5">
               {gameActive && !resultBanner && (
                 <button
                   type="button"
@@ -855,18 +855,18 @@ export const PlayPage: React.FC<PlayPageProps> = ({
       </section>
 
       {/* RIGHT: Coach-at-Shoulder Feed & Move List */}
-      <aside className="cf-card flex h-full max-h-[680px] min-h-[420px] flex-col overflow-hidden lg:h-[676px]">
+      <aside className="cf-card flex min-w-0 flex-col overflow-hidden lg:h-[676px]">
         {/* Status / Result Banner */}
         <div className="border-b border-[var(--border-subtle)] p-3.5">
           {resultBanner ? (
             <div className="space-y-2.5 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary-soft)] p-3">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-[var(--accent-primary)]">
                   {resultBanner.reason}
                 </span>
-                <span className="font-mono text-sm font-black">{resultBanner.result}</span>
+                <span className="shrink-0 font-mono text-sm font-black">{resultBanner.result}</span>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={handleSaveToAnalyze} className="cf-btn cf-btn-primary flex-1 py-1.5 text-xs">
                   <LineChart className="h-3.5 w-3.5" /> Разобрать партию
                 </button>
@@ -927,7 +927,7 @@ export const PlayPage: React.FC<PlayPageProps> = ({
         <div className="border-b border-[var(--border-subtle)] px-3.5 py-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
           Запись партии ({history.length} полуходов)
         </div>
-        <div className="cf-scroll flex-1 p-3">
+        <div className="cf-scroll max-h-[280px] flex-1 p-3 lg:max-h-none">
           {history.length === 0 ? (
             <div className="py-8 text-center text-xs text-[var(--text-muted)]">
               Ходы партии появятся здесь

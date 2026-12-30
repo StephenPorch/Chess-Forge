@@ -298,7 +298,7 @@ export const App: React.FC = () => {
   );
 
   return (
-    <div className="flex min-h-[100dvh] flex-col bg-[var(--bg-primary)] text-[var(--text-primary)]">
+    <div className="flex min-h-[100dvh] w-full flex-col overflow-x-clip bg-[var(--bg-primary)] text-[var(--text-primary)]">
       {/* Top Studio Header */}
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-3 backdrop-blur lg:px-5">
         <div className="flex min-w-0 items-center gap-2">
@@ -373,7 +373,7 @@ export const App: React.FC = () => {
 
       {/* Compact Scrollable Nav for Mobile / Tablet */}
       <nav
-        className="flex gap-1 overflow-x-auto border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 xl:hidden"
+        className="flex gap-1 overflow-x-auto overscroll-x-contain border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 xl:hidden"
         aria-label="Мобильная"
       >
         {NAV_ITEMS.map(({ id, label, icon: Icon }) => (
@@ -395,7 +395,7 @@ export const App: React.FC = () => {
       </nav>
 
       {/* Main Content */}
-      <main className="flex min-h-0 flex-1 flex-col">
+      <main className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
         {section === 'dashboard' && (
           <DashboardPage
             games={games}

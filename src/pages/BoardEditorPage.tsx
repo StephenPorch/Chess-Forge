@@ -152,9 +152,9 @@ export const BoardEditorPage: React.FC<BoardEditorPageProps> = ({ onOpenInAnalyz
   };
 
   return (
-    <div className="mx-auto grid w-full max-w-5xl grid-cols-1 gap-5 p-4 lg:grid-cols-[minmax(0,520px)_1fr]">
+    <div className="mx-auto grid w-full max-w-5xl grid-cols-1 gap-4 p-3 sm:gap-5 sm:p-4 lg:grid-cols-[minmax(0,520px)_1fr]">
       {/* Editor Board */}
-      <div className="space-y-3">
+      <div className="min-w-0 space-y-3">
         <div className="aspect-square w-full overflow-hidden rounded-xl border border-[var(--border-strong)] shadow-2xl select-none">
           <div className="grid h-full w-full grid-cols-8 grid-rows-8">
             {Array.from({ length: 8 }).map((_, r) =>
@@ -273,21 +273,21 @@ export const BoardEditorPage: React.FC<BoardEditorPageProps> = ({ onOpenInAnalyz
           <Eraser className="h-4 w-4" /> Ластик (удалять фигуры)
         </button>
 
-        <div className="grid grid-cols-2 gap-3 border-t border-[var(--border-subtle)] pt-3">
+        <div className="grid grid-cols-1 gap-3 border-t border-[var(--border-subtle)] pt-3 sm:grid-cols-2">
           <div>
             <div className="mb-1 text-xs font-medium text-[var(--text-secondary)]">Очередь хода</div>
             <div className="flex gap-1.5">
               <button
                 type="button"
                 onClick={() => setTurn('w')}
-                className={`cf-btn flex-1 text-xs ${turn === 'w' ? 'cf-chip-active' : ''}`}
+                className={`cf-btn flex-1 px-2 text-xs ${turn === 'w' ? 'cf-chip-active' : ''}`}
               >
                 Белые
               </button>
               <button
                 type="button"
                 onClick={() => setTurn('b')}
-                className={`cf-btn flex-1 text-xs ${turn === 'b' ? 'cf-chip-active' : ''}`}
+                className={`cf-btn flex-1 px-2 text-xs ${turn === 'b' ? 'cf-chip-active' : ''}`}
               >
                 Чёрные
               </button>
@@ -317,15 +317,15 @@ export const BoardEditorPage: React.FC<BoardEditorPageProps> = ({ onOpenInAnalyz
           <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-2 font-mono text-[11px] break-all text-[var(--text-secondary)]">
             {fen}
           </div>
-          <div className="flex gap-1.5">
+          <div className="flex flex-wrap gap-1.5 sm:flex-nowrap">
             <input
               type="text"
               value={fenInput}
               onChange={(e) => setFenInput(e.target.value)}
               placeholder="Вставить FEN для загрузки..."
-              className="flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-1.5 font-mono text-xs outline-none focus:border-[var(--accent-primary)]"
+              className="min-w-0 flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-1.5 font-mono text-xs outline-none focus:border-[var(--accent-primary)]"
             />
-            <button type="button" onClick={handleLoadFenInput} className="cf-btn text-xs">
+            <button type="button" onClick={handleLoadFenInput} className="cf-btn shrink-0 text-xs">
               Применить
             </button>
           </div>

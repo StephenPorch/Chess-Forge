@@ -60,6 +60,7 @@
   body {
     margin: 0;
     min-block-size: 100dvh;
+    overflow-x: clip;
     background-color: var(--bg-primary);
     color: var(--text-primary);
     font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -85,11 +86,18 @@
   }
 }
 
-/* Scrollable containers stability */
+/* Scrollable containers stability: allow scroll chaining on mobile, isolate on desktop */
 .cf-scroll {
   overflow-y: auto;
   scrollbar-gutter: stable;
-  overscroll-behavior: contain;
+  overscroll-behavior: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (min-width: 1024px) {
+  .cf-scroll {
+    overscroll-behavior: contain;
+  }
 }
 
 .cf-scroll::-webkit-scrollbar {

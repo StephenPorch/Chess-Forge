@@ -316,7 +316,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
         <div>
           <div className="mb-2 text-xs font-medium text-[var(--text-secondary)]">Нотация ходов</div>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             {(
               [
                 { id: 'figurine', label: 'Фигурная (♘f3)' },
@@ -341,9 +341,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         <h2 className="text-base font-semibold">Движок Stockfish 19 и уровень</h2>
 
         <div>
-          <div className="mb-1 flex justify-between text-xs">
+          <div className="mb-1 flex items-center justify-between gap-2 text-xs">
             <span className="text-[var(--text-secondary)]">Целевой рейтинг (калибровка задач и ИИ)</span>
-            <span className="font-mono font-bold text-[var(--accent-primary)]">{prefs.targetElo} Elo</span>
+            <span className="shrink-0 whitespace-nowrap font-mono font-bold text-[var(--accent-primary)]">{prefs.targetElo} Elo</span>
           </div>
           <input
             type="range"
@@ -393,12 +393,12 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
       {/* BYOK LLM COACH SETTINGS */}
       <div className="cf-card space-y-4 p-5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Bot className="h-4 w-4 text-[var(--accent-primary)]" />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <Bot className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
             <h2 className="text-base font-semibold">Опциональный BYOK ИИ-тренер (Gemini / OpenAI)</h2>
           </div>
-          <span className="rounded bg-[var(--bg-elevated)] px-2 py-0.5 text-[10px] text-[var(--text-muted)]">
+          <span className="shrink-0 rounded bg-[var(--bg-elevated)] px-2 py-0.5 text-[10px] text-[var(--text-muted)]">
             Только в браузере
           </span>
         </div>
@@ -406,7 +406,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           Без ключа приложение полностью автономно. Подключив свой API-ключ, вы сможете задавать свободные вопросы по любой позиции и получать текстовый план подготовки к сопернику — LLM получает только проверенные факты Stockfish 19 без галлюцинаций.
         </p>
 
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <button
             type="button"
             onClick={() =>

@@ -226,7 +226,7 @@ server.on('error', async (err) => {
 
 server.listen(PORT, HOST, () => {
   console.log('====================================================');
-  console.log(`  ChessForge v1.1.0 запущен: ${URL}`);
+  console.log(`  ChessForge v1.1.1 запущен: ${URL}`);
   console.log('  Не закрывайте это окно, пока занимаетесь.');
   console.log('  Для остановки нажмите Ctrl+C или закройте окно.');
   console.log('====================================================');

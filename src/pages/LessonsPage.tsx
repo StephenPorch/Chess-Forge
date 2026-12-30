@@ -150,9 +150,9 @@ export const LessonsPage: React.FC<LessonsPageProps> = ({
   const canAdvance = !activeStep?.quiz || quizState === 'passed';
 
   return (
-    <div className="mx-auto grid min-h-0 w-full max-w-[1520px] flex-1 grid-cols-1 items-start gap-5 p-4 lg:grid-cols-[296px_minmax(0,1fr)_364px] lg:p-5">
+    <div className="mx-auto grid min-h-0 w-full max-w-[1520px] flex-1 grid-cols-1 items-start gap-4 p-3 sm:gap-5 sm:p-4 lg:grid-cols-[296px_minmax(0,1fr)_364px] lg:p-5">
       {/* LEFT: 4 Curriculum Tracks & 24 Lessons */}
-      <aside className="cf-card flex flex-col overflow-hidden lg:h-[676px]">
+      <aside className="cf-card order-3 flex max-h-[320px] min-w-0 flex-col overflow-hidden lg:order-1 lg:h-[676px] lg:max-h-none">
         <div className="space-y-3 border-b border-[var(--border-subtle)] p-3.5">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
@@ -182,7 +182,7 @@ export const LessonsPage: React.FC<LessonsPageProps> = ({
                   const first = lessons.find((l) => l.track === t.id);
                   if (first) setSelectedId(first.id);
                 }}
-                className={`rounded-lg py-1.5 text-[11px] font-semibold transition ${
+                className={`truncate rounded-lg px-1 py-1.5 text-[11px] font-semibold transition ${
                   track === t.id
                     ? 'bg-[var(--bg-surface)] text-[var(--accent-primary)] shadow-sm'
                     : 'text-[var(--text-muted)]'
@@ -233,8 +233,8 @@ export const LessonsPage: React.FC<LessonsPageProps> = ({
       </aside>
 
       {/* CENTER: Interactive Lesson Board */}
-      <section className="flex min-w-0 flex-col items-center justify-start">
-        <div className="w-full max-w-[min(100%,620px)] space-y-2.5">
+      <section className="order-1 flex min-w-0 flex-col items-center justify-start lg:order-2">
+        <div className="w-full min-w-0 max-w-[min(100%,620px)] space-y-2.5">
           <div className="flex items-center justify-between gap-2 px-1">
             <div className="min-w-0">
               <div className="truncate text-sm font-bold">
@@ -276,16 +276,16 @@ export const LessonsPage: React.FC<LessonsPageProps> = ({
             onMove={handleStepMove}
           />
 
-          {/* Single-row controls */}
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
+          {/* Responsive controls: single row on desktop, wraps cleanly on narrow mobile */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 disabled={stepIdx <= 0}
                 onClick={() => setStepIdx((i) => Math.max(0, i - 1))}
-                className="cf-btn px-2.5 py-1.5 text-xs"
+                className="cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs"
               >
-                <ArrowLeft className="h-3.5 w-3.5" /> Назад
+                <ArrowLeft className="h-3.5 w-3.5 shrink-0" /> Назад
               </button>
               {activeStep?.quiz && (
                 <>
@@ -293,9 +293,9 @@ export const LessonsPage: React.FC<LessonsPageProps> = ({
                     type="button"
                     disabled={quizState === 'passed'}
                     onClick={() => setShowHint(true)}
-                    className="cf-btn px-2.5 py-1.5 text-xs"
+                    className="cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs"
                   >
-                    <Lightbulb className="h-3.5 w-3.5" /> Подсказка
+                    <Lightbulb className="h-3.5 w-3.5 shrink-0" /> Подсказка
                   </button>
                   <button
                     type="button"
@@ -305,9 +305,9 @@ export const LessonsPage: React.FC<LessonsPageProps> = ({
                       setQuizState('idle');
                       setShowHint(false);
                     }}
-                    className="cf-btn px-2.5 py-1.5 text-xs"
+                    className="cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs"
                   >
-                    <RotateCcw className="h-3.5 w-3.5" /> Сброс
+                    <RotateCcw className="h-3.5 w-3.5 shrink-0" /> Сброс
                   </button>
                 </>
               )}
@@ -317,19 +317,19 @@ export const LessonsPage: React.FC<LessonsPageProps> = ({
               type="button"
               disabled={!canAdvance}
               onClick={goNextStepOrLesson}
-              className="cf-btn cf-btn-primary px-3.5 py-1.5 text-xs"
+              className="cf-btn cf-btn-primary ml-auto whitespace-nowrap px-3.5 py-1.5 text-xs"
             >
               {activeLesson && stepIdx + 1 < activeLesson.steps.length
                 ? 'К практике'
                 : 'Следующий урок'}{' '}
-              <ArrowRight className="h-3.5 w-3.5" />
+              <ArrowRight className="h-3.5 w-3.5 shrink-0" />
             </button>
           </div>
         </div>
       </section>
 
       {/* RIGHT: Step Explanation & Interactive Quiz Prompt */}
-      <aside className="cf-card flex flex-col gap-4 p-4 lg:h-[676px] lg:overflow-y-auto">
+      <aside className="cf-card order-2 flex min-w-0 flex-col gap-4 p-4 lg:order-3 lg:h-[676px] lg:overflow-y-auto">
         {activeLesson && activeStep && (
           <>
             <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">

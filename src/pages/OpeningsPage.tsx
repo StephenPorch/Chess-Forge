@@ -286,9 +286,9 @@ export const OpeningsPage: React.FC<OpeningsPageProps> = ({
     activeOp && activeBranch ? srsByRef.get(`${activeOp.id}::${activeBranch.id}`) : undefined;
 
   return (
-    <div className="mx-auto grid min-h-0 w-full max-w-[1520px] flex-1 grid-cols-1 items-start gap-5 p-4 lg:grid-cols-[296px_minmax(0,1fr)_364px] lg:p-5">
+    <div className="mx-auto grid min-h-0 w-full max-w-[1520px] flex-1 grid-cols-1 items-start gap-4 p-3 sm:gap-5 sm:p-4 lg:grid-cols-[296px_minmax(0,1fr)_364px] lg:p-5">
       {/* LEFT: 18 Repertoires + Custom PGN + Due SRS */}
-      <aside className="cf-card flex flex-col overflow-hidden lg:h-[676px]">
+      <aside className="cf-card order-3 flex max-h-[320px] min-w-0 flex-col overflow-hidden lg:order-1 lg:h-[676px] lg:max-h-none">
         <div className="space-y-2.5 border-b border-[var(--border-subtle)] p-3.5">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
@@ -394,10 +394,10 @@ export const OpeningsPage: React.FC<OpeningsPageProps> = ({
       </aside>
 
       {/* CENTER: Board + Study / SRS Drill Controls */}
-      <section className="flex min-w-0 flex-col items-center justify-start">
-        <div className="w-full max-w-[min(100%,620px)] space-y-2.5">
+      <section className="order-1 flex min-w-0 flex-col items-center justify-start lg:order-2">
+        <div className="w-full min-w-0 max-w-[min(100%,620px)] space-y-2.5">
           {/* Header Mode Toggle */}
-          <div className="flex items-center justify-between gap-2 px-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
             <div className="min-w-0">
               <div className="truncate text-sm font-bold">
                 {activeOp ? `${activeOp.ecoCode} · ${activeOp.name}` : 'Дебютный тренажёр'}
@@ -442,16 +442,16 @@ export const OpeningsPage: React.FC<OpeningsPageProps> = ({
             onMove={handleDrillMove}
           />
 
-          {/* Single-row controls */}
+          {/* Responsive controls */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             {viewMode === 'study' ? (
               <>
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
                     disabled={ply <= 0}
                     onClick={() => setPly((p) => Math.max(0, p - 1))}
-                    className="cf-btn px-2.5 py-1.5 text-xs"
+                    className="cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs"
                   >
                     <ChevronLeft className="h-4 w-4" /> Назад
                   </button>
@@ -462,30 +462,30 @@ export const OpeningsPage: React.FC<OpeningsPageProps> = ({
                       setPly((p) => p + 1);
                       playChessSound('move', prefs.overlays.soundEnabled);
                     }}
-                    className="cf-btn px-2.5 py-1.5 text-xs"
+                    className="cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs"
                   >
                     Вперёд <ChevronRight className="h-4 w-4" />
                   </button>
-                  <button type="button" onClick={() => setPly(0)} className="cf-btn px-2.5 py-1.5 text-xs">
+                  <button type="button" onClick={() => setPly(0)} className="cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs">
                     <RotateCcw className="h-3.5 w-3.5" /> Сначала
                   </button>
                 </div>
                 <button
                   type="button"
                   onClick={() => setViewMode('drill')}
-                  className="cf-btn cf-btn-primary px-3 py-1.5 text-xs"
+                  className="cf-btn cf-btn-primary ml-auto whitespace-nowrap px-3 py-1.5 text-xs"
                 >
                   <GraduationCap className="h-3.5 w-3.5" /> Закрепить по SRS
                 </button>
               </>
             ) : (
               <>
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
                     disabled={drillCompleted}
                     onClick={() => setDrillHint(true)}
-                    className="cf-btn px-2.5 py-1.5 text-xs"
+                    className="cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs"
                   >
                     <Lightbulb className="h-3.5 w-3.5" /> Подсказка
                   </button>
@@ -497,12 +497,12 @@ export const OpeningsPage: React.FC<OpeningsPageProps> = ({
                       setDrillCompleted(false);
                       setDrillFeedback(null);
                     }}
-                    className="cf-btn px-2.5 py-1.5 text-xs"
+                    className="cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs"
                   >
                     <RotateCcw className="h-3.5 w-3.5" /> Заново
                   </button>
                 </div>
-                <span className="font-mono text-xs text-[var(--text-muted)]">
+                <span className="ml-auto font-mono text-xs text-[var(--text-muted)]">
                   Ход {ply} / {activeBranch?.movesUci.length ?? 0} · ошибок: {drillMistakes}
                 </span>
               </>
@@ -512,7 +512,7 @@ export const OpeningsPage: React.FC<OpeningsPageProps> = ({
       </section>
 
       {/* RIGHT: Branches, Strategic Plans & SM-2 Grading */}
-      <aside className="cf-card flex flex-col gap-3.5 p-4 lg:h-[676px] lg:overflow-y-auto">
+      <aside className="cf-card order-2 flex min-w-0 flex-col gap-3.5 p-4 lg:order-3 lg:h-[676px] lg:overflow-y-auto">
         {activeOp && activeBranch && (
           <>
             <div className="space-y-1.5 border-b border-[var(--border-subtle)] pb-3">
@@ -557,17 +557,17 @@ export const OpeningsPage: React.FC<OpeningsPageProps> = ({
                 <p className="text-[11px] text-[var(--text-secondary)]">
                   Оцените, насколько уверенно вы вспомнили ходы — SM-2 назначит оптимальный интервал:
                 </p>
-                <div className="grid grid-cols-4 gap-1.5">
-                  <button type="button" onClick={() => gradeCurrentBranchSrs(2)} className="cf-btn py-1.5 text-[11px] text-red-400">
+                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                  <button type="button" onClick={() => gradeCurrentBranchSrs(2)} className="cf-btn px-2 py-1.5 text-[11px] text-red-400">
                     Снова
                   </button>
-                  <button type="button" onClick={() => gradeCurrentBranchSrs(3)} className="cf-btn py-1.5 text-[11px] text-amber-300">
+                  <button type="button" onClick={() => gradeCurrentBranchSrs(3)} className="cf-btn px-2 py-1.5 text-[11px] text-amber-300">
                     Трудно
                   </button>
-                  <button type="button" onClick={() => gradeCurrentBranchSrs(4)} className="cf-btn cf-btn-primary py-1.5 text-[11px]">
+                  <button type="button" onClick={() => gradeCurrentBranchSrs(4)} className="cf-btn cf-btn-primary px-2 py-1.5 text-[11px]">
                     Хорошо
                   </button>
-                  <button type="button" onClick={() => gradeCurrentBranchSrs(5)} className="cf-btn py-1.5 text-[11px] text-emerald-400">
+                  <button type="button" onClick={() => gradeCurrentBranchSrs(5)} className="cf-btn px-2 py-1.5 text-[11px] text-emerald-400">
                     Легко
                   </button>
                 </div>

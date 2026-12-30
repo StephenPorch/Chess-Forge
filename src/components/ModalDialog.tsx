@@ -75,21 +75,21 @@ export const ModalDialog: React.FC<ModalDialogProps> = ({ open, title, onClose, 
       {...({ closedby: 'any' } as Record<string, string>)}
     >
       <div className="flex max-h-[86dvh] flex-col">
-        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-5 py-3.5">
-          <h1 id={titleId} className="text-base font-semibold tracking-tight">
+        <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 py-3.5 sm:px-5">
+          <h1 id={titleId} className="min-w-0 text-sm font-semibold tracking-tight sm:text-base">
             {title}
           </h1>
           <form method="dialog">
             <button
               type="submit"
-              className="cf-btn cf-btn-ghost p-1.5"
+              className="cf-btn cf-btn-ghost shrink-0 p-1.5"
               aria-label="Закрыть окно"
             >
               <X className="h-4 w-4" />
             </button>
           </form>
         </div>
-        <div className="cf-scroll flex-1 p-5">{children}</div>
+        <div className="cf-scroll flex-1 p-4 sm:p-5">{children}</div>
       </div>
     </dialog>
   );

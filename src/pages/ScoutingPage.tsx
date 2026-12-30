@@ -289,9 +289,9 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
     : [];
 
   return (
-    <div className="mx-auto grid min-h-0 w-full max-w-[1440px] flex-1 grid-cols-1 gap-5 p-4 lg:grid-cols-[288px_minmax(0,1fr)] lg:p-6">
+    <div className="mx-auto grid min-h-0 w-full max-w-[1440px] flex-1 grid-cols-1 gap-4 p-3 sm:gap-5 sm:p-4 lg:grid-cols-[288px_minmax(0,1fr)] lg:p-6">
       {/* LEFT SIDEBAR: Custom Profiles + 6 Legend Presets */}
-      <aside className="cf-card flex max-h-[360px] flex-col overflow-hidden lg:max-h-[calc(100dvh-6.5rem)]">
+      <aside className="cf-card flex max-h-[320px] min-w-0 flex-col overflow-hidden lg:max-h-[calc(100dvh-6.5rem)]">
         <div className="space-y-2.5 border-b border-[var(--border-subtle)] p-3.5">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
@@ -411,7 +411,7 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
           {/* Hero Header Card */}
           <div className="cf-card p-5">
             <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-              <div className="flex items-start gap-3.5">
+              <div className="flex min-w-0 items-start gap-3.5">
                 <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-primary)] font-mono text-base font-black text-[#121212] shadow-md">
                   {activeProfile.avatarBadge ?? activeProfile.name.slice(0, 2).toUpperCase()}
                 </div>
@@ -762,11 +762,11 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
                       Выберите линию, чтобы отработать контригру (анти-дебют) или сразу доиграть с двойником.
                     </p>
                   </div>
-                  <div className="flex gap-1.5 rounded-xl bg-[var(--bg-elevated)] p-1">
+                  <div className="flex flex-wrap gap-1.5 rounded-xl bg-[var(--bg-elevated)] p-1">
                     <button
                       type="button"
                       onClick={() => setOpeningColor('w')}
-                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                      className={`flex-1 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition sm:flex-none ${
                         openingColor === 'w'
                           ? 'bg-[var(--bg-surface)] text-[var(--accent-primary)] shadow-sm'
                           : 'text-[var(--text-muted)]'
@@ -777,7 +777,7 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
                     <button
                       type="button"
                       onClick={() => setOpeningColor('b')}
-                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                      className={`flex-1 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition sm:flex-none ${
                         openingColor === 'b'
                           ? 'bg-[var(--bg-surface)] text-[var(--accent-primary)] shadow-sm'
                           : 'text-[var(--text-muted)]'
@@ -1052,7 +1052,7 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
             </div>
           )}
 
-          <div className="flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3">
             <button
               type="button"
               onClick={() => {
@@ -1063,7 +1063,7 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
             >
               <Upload className="h-3.5 w-3.5" /> Импортировать новые PGN
             </button>
-            <div className="flex gap-2">
+            <div className="ml-auto flex flex-wrap gap-2">
               <button type="button" onClick={() => setCreateOpen(false)} className="cf-btn text-xs">
                 Отмена
               </button>

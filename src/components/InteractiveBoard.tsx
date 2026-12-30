@@ -84,10 +84,12 @@ export const InteractiveBoard: React.FC<InteractiveBoardProps> = ({
     color: Color;
   } | null>(null);
 
-  // Dragging piece state
+  // Dragging piece state (6px threshold prevents accidental touch drags on tap-to-move)
   const [dragState, setDragState] = useState<{
     from: Square;
     piece: { color: Color; type: PieceSymbol };
+    startX: number;
+    startY: number;
     x: number;
     y: number;
     moved: boolean;
@@ -234,15 +236,23 @@ export const InteractiveBoard: React.FC<InteractiveBoardProps> = ({
 
     const piece = chessState.chess.get(sq);
     if (piece && piece.color === chessState.turn) {
+      const startX = e.clientX - rect.left;
+      const startY = e.clientY - rect.top;
       setSelectedSq(sq);
       setDragState({
         from: sq,
         piece: { color: piece.color as Color, type: piece.type as PieceSymbol },
-        x: e.clientX - rect.left,
-        y: e.clientY - rect.top,
+        startX,
+        startY,
+        x: startX,
+        y: startY,
         moved: false,
       });
-      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+      try {
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore if pointer capture is unavailable on synthetic/cancelled pointers
+      }
     } else {
       setSelectedSq(null);
       onSquareClick?.(sq);
@@ -252,16 +262,18 @@ export const InteractiveBoard: React.FC<InteractiveBoardProps> = ({
   const handlePointerMove = (e: React.PointerEvent) => {
     if (!dragState || !boardRef.current) return;
     const rect = boardRef.current.getBoundingClientRect();
-    setDragState((prev) =>
-      prev
-        ? {
-            ...prev,
-            x: e.clientX - rect.left,
-            y: e.clientY - rect.top,
-            moved: true,
-          }
-        : null
-    );
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    setDragState((prev) => {
+      if (!prev) return null;
+      const moved = prev.moved || Math.hypot(x - prev.startX, y - prev.startY) >= 6;
+      return {
+        ...prev,
+        x,
+        y,
+        moved,
+      };
+    });
   };
 
   const handlePointerUp = (e: React.PointerEvent) => {
@@ -327,7 +339,7 @@ export const InteractiveBoard: React.FC<InteractiveBoardProps> = ({
       onLostPointerCapture={handlePointerCancel}
       onContextMenu={(e) => e.preventDefault()}
       className="relative aspect-square w-full select-none overflow-hidden rounded-xl border border-[var(--border-strong)] shadow-2xl"
-      style={{ touchAction: 'none' }}
+      style={{ touchAction: 'pan-y' }}
     >
       {/* 8x8 Grid */}
       <div className="grid h-full w-full grid-cols-8 grid-rows-8">
@@ -343,6 +355,7 @@ export const InteractiveBoard: React.FC<InteractiveBoardProps> = ({
             const hanging = hangingMap.get(sq);
             const ctrl = controlMap?.[sq];
             const isBeingDragged = dragState?.moved && dragState.from === sq;
+            const isMovablePiece = Boolean(interactive && piece && piece.color === chessState.turn);
 
             let bg = isLight ? 'var(--sq-light)' : 'var(--sq-dark)';
             if (isLast) bg = isLight ? 'var(--sq-last-light)' : 'var(--sq-last-dark)';
@@ -362,7 +375,10 @@ export const InteractiveBoard: React.FC<InteractiveBoardProps> = ({
                 key={sq}
                 data-square={sq}
                 className="relative flex items-center justify-center"
-                style={{ backgroundColor: bg }}
+                style={{
+                  backgroundColor: bg,
+                  touchAction: isMovablePiece ? 'none' : undefined,
+                }}
               >
                 {/* Heatmap overlay */}
                 {heatBg && (

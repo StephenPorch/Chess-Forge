@@ -4,7 +4,8 @@
 
 ## Стек и архитектура
 - **Стек:** `React 18`, `TypeScript`, `Vite 5`, `Tailwind CSS 3`, `lucide-react`, `chess.js`, `dexie` (IndexedDB), однопоточный `Stockfish WASM` (lite NNUE, без `SharedArrayBuffer` / `COOP` / `COEP`).
-- **Трекер:** [Трекер задач.md](../Tracker/03_Chess_Forge/%D0%A2%D1%80%D0%B5%D0%BA%D0%B5%D1%80%20%D0%B7%D0%B0%D0%B4%D0%B0%D1%87.md) (`CF-01..CF-05`).
+- **Репозиторий и деплой:** ветка `main`, remote `https://github.com/StephenPorch/Chess-Forge.git`, GitHub Pages `https://stephenporch.github.io/Chess-Forge/` (`.github/workflows/deploy.yml`).
+- **Трекер:** [Трекер задач.md](../Tracker/03_Chess_Forge/%D0%A2%D1%80%D0%B5%D0%BA%D0%B5%D1%80%20%D0%B7%D0%B0%D0%B4%D0%B0%D1%87.md) (`CF-01..CF-07`).
 - **Статус:** см. [STATUS.md](STATUS.md).
 
 ## Облачная гигиена и сборка (строго!)

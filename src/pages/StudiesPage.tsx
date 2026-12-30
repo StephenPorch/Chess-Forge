@@ -286,9 +286,9 @@ export const StudiesPage: React.FC<StudiesPageProps> = ({
   };
 
   return (
-    <div className="mx-auto grid min-h-0 w-full max-w-[1520px] flex-1 grid-cols-1 items-start gap-5 p-4 lg:grid-cols-[296px_minmax(0,1fr)_364px] lg:p-5">
+    <div className="mx-auto grid min-h-0 w-full max-w-[1520px] flex-1 grid-cols-1 items-start gap-4 p-3 sm:gap-5 sm:p-4 lg:grid-cols-[296px_minmax(0,1fr)_364px] lg:p-5">
       {/* LEFT: 48 Studies Catalog */}
-      <aside className="cf-card flex flex-col overflow-hidden lg:h-[676px]">
+      <aside className="cf-card order-3 flex max-h-[320px] min-w-0 flex-col overflow-hidden lg:order-1 lg:h-[676px] lg:max-h-none">
         <div className="space-y-2.5 border-b border-[var(--border-subtle)] p-3.5">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
@@ -346,9 +346,9 @@ export const StudiesPage: React.FC<StudiesPageProps> = ({
       </aside>
 
       {/* CENTER: Study Board + Mode Switch */}
-      <section className="flex min-w-0 flex-col items-center justify-start">
-        <div className="w-full max-w-[min(100%,636px)] space-y-2.5">
-          <div className={`flex items-center justify-between gap-2 px-1 ${mode === 'playout' ? 'pl-9' : ''}`}>
+      <section className="order-1 flex min-w-0 flex-col items-center justify-start lg:order-2">
+        <div className="w-full min-w-0 max-w-[min(100%,636px)] space-y-2.5">
+          <div className={`flex flex-wrap items-center justify-between gap-2 px-1 ${mode === 'playout' ? 'sm:pl-9' : ''}`}>
             <div className="min-w-0">
               <div className="truncate text-sm font-bold">{activeStudy?.title ?? 'Этюды'}</div>
               {activeStudy && (
@@ -405,9 +405,9 @@ export const StudiesPage: React.FC<StudiesPageProps> = ({
             </div>
           </div>
 
-          {/* Single-row controls */}
-          <div className={`flex flex-wrap items-center justify-between gap-2 ${mode === 'playout' ? 'pl-9' : ''}`}>
-            <div className="flex items-center gap-1.5">
+          {/* Responsive controls: single row on desktop, clean wrap on narrow mobile */}
+          <div className={`flex flex-wrap items-center justify-between gap-2 ${mode === 'playout' ? 'sm:pl-9' : ''}`}>
+            <div className="flex flex-wrap items-center gap-1.5">
               {mode === 'idea' && (
                 <button
                   type="button"
@@ -440,7 +440,7 @@ export const StudiesPage: React.FC<StudiesPageProps> = ({
             <button
               type="button"
               onClick={goNextStudy}
-              className="cf-btn cf-btn-primary whitespace-nowrap px-3.5 py-1.5 text-xs"
+              className="cf-btn cf-btn-primary ml-auto whitespace-nowrap px-3.5 py-1.5 text-xs"
             >
               Следующий <ArrowRight className="h-3.5 w-3.5" />
             </button>
@@ -449,7 +449,7 @@ export const StudiesPage: React.FC<StudiesPageProps> = ({
       </section>
 
       {/* RIGHT: 3-Tier Hints, Idea Explanation & Playout Controls */}
-      <aside className="cf-card flex flex-col gap-4 p-4 lg:h-[676px] lg:overflow-y-auto">
+      <aside className="cf-card order-2 flex min-w-0 flex-col gap-4 p-4 lg:order-3 lg:h-[676px] lg:overflow-y-auto">
         {activeStudy && (
           <>
             <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">

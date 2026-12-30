@@ -531,9 +531,9 @@ export const AnalyzePage: React.FC<AnalyzePageProps> = ({
   };
 
   return (
-    <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 p-4 lg:grid-cols-[268px_minmax(0,1fr)_372px] lg:gap-5 lg:p-5">
+    <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 p-3 sm:p-4 lg:grid-cols-[268px_minmax(0,1fr)_372px] lg:gap-5 lg:p-5">
       {/* LEFT: Games Library */}
-      <aside className="cf-card flex max-h-[340px] flex-col overflow-hidden lg:max-h-[calc(100dvh-5.75rem)]">
+      <aside className="cf-card order-3 flex max-h-[320px] min-w-0 flex-col overflow-hidden lg:order-1 lg:max-h-[calc(100dvh-5.75rem)]">
         <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-3.5 py-3">
           <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
             Партии ({games.length})
@@ -618,8 +618,8 @@ export const AnalyzePage: React.FC<AnalyzePageProps> = ({
       </aside>
 
       {/* CENTER: Board + EvalBar + Visual Layer Controls */}
-      <section className="flex min-w-0 flex-col items-center justify-start">
-        <div className="w-full max-w-[min(100%,636px)] space-y-2.5">
+      <section className="order-1 flex min-w-0 flex-col items-center justify-start lg:order-2">
+        <div className="w-full min-w-0 max-w-[min(100%,636px)] space-y-2.5">
           <div className={prefs.overlays.showEvalBar ? 'pl-9' : ''}>
             {renderPlayerBar(topSide)}
           </div>
@@ -658,8 +658,8 @@ export const AnalyzePage: React.FC<AnalyzePageProps> = ({
           </div>
 
           {/* Transport & Board Actions */}
-          <div className={`flex flex-wrap items-center justify-between gap-2 ${prefs.overlays.showEvalBar ? 'pl-9' : ''}`}>
-            <div className="flex items-center gap-1">
+          <div className={`flex flex-wrap items-center justify-between gap-2 ${prefs.overlays.showEvalBar ? 'sm:pl-9' : ''}`}>
+            <div className="flex flex-wrap items-center gap-1">
               <button type="button" onClick={goStart} className="cf-btn px-2 py-1.5" title="В начало (Home)" aria-label="В начало партии">
                 <ChevronFirst className="h-4 w-4" />
               </button>
@@ -674,29 +674,29 @@ export const AnalyzePage: React.FC<AnalyzePageProps> = ({
               </button>
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="ml-auto flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setOrientation((o) => (o === 'w' ? 'b' : 'w'))}
-                className="cf-btn px-2.5 py-1.5 text-xs"
+                className="cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs"
                 title="Перевернуть доску (F)"
               >
                 <FlipVertical2 className="h-3.5 w-3.5" />
                 Поворот
               </button>
-              <button type="button" onClick={handleCopyFen} className="cf-btn px-2.5 py-1.5 text-xs">
+              <button type="button" onClick={handleCopyFen} className="cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs">
                 <Copy className="h-3.5 w-3.5" />
                 FEN
               </button>
-              <button type="button" onClick={handleDownloadPgn} className="cf-btn px-2.5 py-1.5 text-xs">
+              <button type="button" onClick={handleDownloadPgn} className="cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs">
                 <Download className="h-3.5 w-3.5" />
                 PGN
               </button>
             </div>
           </div>
 
-          {/* Visual Layers Toggle Strip — single crisp balanced row */}
-          <div className={`${prefs.overlays.showEvalBar ? 'ml-9' : ''} flex flex-wrap items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-2`}>
+          {/* Visual Layers Toggle Strip — single crisp balanced row on desktop, clean wrap on mobile */}
+          <div className={`${prefs.overlays.showEvalBar ? 'sm:ml-9' : ''} flex flex-wrap items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-2`}>
             <span className="mr-0.5 flex items-center gap-1 text-[11px] font-semibold text-[var(--text-muted)]" title="Переключаемые слои на доске">
               <Eye className="h-3.5 w-3.5" />
             </span>
@@ -761,10 +761,10 @@ export const AnalyzePage: React.FC<AnalyzePageProps> = ({
       </section>
 
       {/* RIGHT: Engine Lines, EvalChart, Offline Explainer & MoveTree */}
-      <aside className="cf-card flex max-h-[calc(100dvh-5.75rem)] flex-col overflow-hidden">
+      <aside className="cf-card order-2 flex min-w-0 flex-col overflow-hidden lg:order-3 lg:max-h-[calc(100dvh-5.75rem)]">
         {/* ECO & Full-Game Analyze Header */}
         <div className="space-y-3 border-b border-[var(--border-subtle)] p-3.5">
-          <div className="flex items-start justify-between gap-2">
+          <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0">
               {currentEco ? (
                 <>
@@ -829,7 +829,7 @@ export const AnalyzePage: React.FC<AnalyzePageProps> = ({
           {/* Compact Accuracy & Mistakes Strip */}
           {summaryStats && (
             <div className="space-y-2">
-              <div className="grid grid-cols-2 gap-2 text-[11px]">
+              <div className="grid grid-cols-1 gap-2 text-[11px] sm:grid-cols-2">
                 <div className="cf-elevated flex items-center justify-between px-2.5 py-1.5">
                   <span className="font-semibold">Белые {activeGame.whiteAccuracy}%</span>
                   <span className="font-mono text-[var(--text-muted)]">
@@ -1045,7 +1045,7 @@ export const AnalyzePage: React.FC<AnalyzePageProps> = ({
           </div>
         )}
 
-        <div className="cf-scroll flex-1 p-3">
+        <div className="cf-scroll max-h-[320px] flex-1 p-3 lg:max-h-none">
           <MoveTree
             game={activeGame}
             currentNodeId={currentNode.id}
