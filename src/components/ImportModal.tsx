@@ -136,6 +136,9 @@ export const ImportModal: React.FC<ImportModalProps> = ({ open, onClose, onImpor
         maxGames,
         perfType,
         signal: controller.signal,
+        onProgress: (msg) => {
+          if (!controller.signal.aborted) setStatus(msg);
+        },
       });
       if (controller.signal.aborted) return;
       await enrichAndFinish(games);

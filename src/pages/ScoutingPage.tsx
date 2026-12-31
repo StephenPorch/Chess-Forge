@@ -36,6 +36,7 @@ import {
   deepScanOpponentGames,
   extractPlayerCandidates,
 } from '../engine/styleProfiler';
+import { trimOpeningLineToEco } from '../engine/antiOpening';
 import {
   importExternalGames,
   mergeGamesWithoutDuplicates,
@@ -88,6 +89,7 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
   onOpenSettings,
 }) => {
   const [legends, setLegends] = useState<LegendBundleItem[]>([]);
+  const [ecoReady, setEcoReady] = useState(false);
   const [selectedId, setSelectedId] = useState<string>('legend_tal');
   const [activeTab, setActiveTab] = useState<DossierTab>('overview');
   const [openingColor, setOpeningColor] = useState<Color>('w');
@@ -108,6 +110,7 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
 
   // Sync linked external profile state
   const [syncingProfileId, setSyncingProfileId] = useState<string | null>(null);
+  const [syncStatusText, setSyncStatusText] = useState<string | null>(null);
   const [syncBanner, setSyncBanner] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const externalAbortRef = useRef<AbortController | null>(null);
 
@@ -129,7 +132,9 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
 
   useEffect(() => {
     let cancelled = false;
-    loadEcoDictionary();
+    loadEcoDictionary().then(() => {
+      if (!cancelled) setEcoReady(true);
+    });
     loadLegendPresets().then((list) => {
       if (!cancelled) setLegends(list);
     });
@@ -233,6 +238,9 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
         maxGames: extMaxGames,
         perfType: extPerfType,
         signal: controller.signal,
+        onProgress: (msg) => {
+          if (!controller.signal.aborted) setExtBusyText(msg);
+        },
       });
       if (controller.signal.aborted) return;
 
@@ -313,6 +321,7 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
     const controller = new AbortController();
     externalAbortRef.current = controller;
     setSyncingProfileId(activeProfile.id);
+    setSyncStatusText(`Подключаюсь к ${platformLabel}...`);
     setSyncBanner(null);
 
     try {
@@ -322,6 +331,9 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
         maxGames: src.maxGames,
         perfType: src.perfType,
         signal: controller.signal,
+        onProgress: (msg) => {
+          if (!controller.signal.aborted) setSyncStatusText(msg);
+        },
       });
       if (controller.signal.aborted) return;
 
@@ -372,6 +384,7 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
       if (externalAbortRef.current === controller) {
         externalAbortRef.current = null;
         setSyncingProfileId(null);
+        setSyncStatusText(null);
       }
     }
   };
@@ -695,6 +708,13 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
               </div>
             </div>
 
+            {syncStatusText && syncingProfileId === activeProfile.id && (
+              <div className="mt-3 flex items-center gap-2 rounded-xl border border-[var(--accent-primary)]/35 bg-[var(--accent-primary-soft)] px-3 py-2 text-xs text-[var(--accent-primary)]">
+                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+                <span>{syncStatusText}</span>
+              </div>
+            )}
+
             {syncBanner && (
               <div
                 className={`mt-3 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
@@ -989,6 +1009,7 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
                     line={activeDrillLine}
                     notation={prefs.notation}
                     overlays={prefs.overlays}
+                    ecoReady={ecoReady}
                     onStartSparringFromPosition={(fen, userColor) =>
                       onStartSparring(activeProfile, fen, userColor)
                     }
@@ -1001,7 +1022,7 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
                   <div>
                     <h2 className="text-sm font-semibold">Частотный репертуар · {activeProfile.name}</h2>
                     <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                      Выберите линию, чтобы отработать контригру (анти-дебют) или сразу доиграть с двойником.
+                      Выберите линию, чтобы отработать контригру с проверкой Stockfish 19 и книги соперника или доиграть с двойником.
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-1.5 rounded-xl bg-[var(--bg-elevated)] p-1">
@@ -1036,7 +1057,9 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
                   </div>
                 ) : (
                   <div className="space-y-2.5">
-                    {openingsList.map((line) => (
+                    {openingsList.map((line) => {
+                      const cleanLine = ecoReady ? trimOpeningLineToEco(line) : { movesSan: line.movesSan };
+                      return (
                       <div
                         key={line.id}
                         className="cf-elevated flex flex-col gap-3 p-3.5 md:flex-row md:items-center md:justify-between"
@@ -1061,8 +1084,8 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
                             )}
                           </div>
                           <div className="font-chess truncate text-[11px] text-[var(--text-muted)]">
-                            {line.movesSan
-                              .slice(0, 8)
+                            {cleanLine.movesSan
+                              .slice(0, 10)
                               .map((s, idx) => `${idx % 2 === 0 ? `${Math.floor(idx / 2) + 1}.` : ''}${formatSan(s, prefs.notation, idx % 2 === 0 ? 'w' : 'b')}`)
                               .join(' ')}
                           </div>
@@ -1083,7 +1106,8 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
                           </button>
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>

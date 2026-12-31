@@ -25,6 +25,13 @@ import {
   extractPlayerCandidates,
   matchPlayerName,
 } from '../src/engine/styleProfiler.ts';
+import {
+  evaluateUserAntiMove,
+  getOpponentPreparedBranches,
+  pickOpponentOpeningMove,
+  rankAntiOpeningCandidates,
+  trimOpeningLineToEco,
+} from '../src/engine/antiOpening.ts';
 import { selectMimicryMoveFromCandidates } from '../src/engine/mimicryEngine.ts';
 import { StockfishClient, parseInfoLine } from '../src/engine/stockfishClient.ts';
 import {
@@ -57,6 +64,7 @@ import {
   validateBackupSnapshot,
 } from '../src/storage/db.ts';
 import {
+  clearExternalImportCache,
   getGameDedupeKey,
   importExternalGames,
   mergeGamesWithoutDuplicates,
@@ -1098,6 +1106,7 @@ test('importExternalGames enforces username validation, AbortSignal, timeout, an
     );
   } finally {
     globalThis.fetch = origFetch;
+    clearExternalImportCache();
   }
 });
 
@@ -1573,4 +1582,269 @@ test('OpponentProfile externalSource binding persists through buildOpponentProfi
   });
   assert.equal(sanitizedSnap.opponents?.length, 1);
   assert.equal(sanitizedSnap.opponents?.[0]?.externalSource, undefined);
+});
+
+test('styleProfiler slices topOpenings strictly to ECO ply and never leaks post-ECO blunders (C44 Nxe4 regression)', async () => {
+  const raw = await fs.readFile(path.join(ROOT, 'public', 'data', 'eco.json'), 'utf8');
+  setEcoDictionaryForTests(JSON.parse(raw));
+
+  // Reproduces exact real-world AkiraAwesome C44 case: opponent blundered 4... Nxe4??
+  const [g1] = parseMultiPgn(`[Event "Live Chess"]
+[White "AkiraAwesome"]
+[Black "Blunderer"]
+[Result "1-0"]
+
+1. e4 e5 2. g3 Nc6 3. Nf3 Nf6 4. d3 Nxe4 5. dxe4 1-0`);
+
+  const [g2] = parseMultiPgn(`[Event "Live Chess"]
+[White "AkiraAwesome"]
+[Black "SolidPlayer"]
+[Result "0-1"]
+
+1. e4 e5 2. g3 Nc6 3. Nf3 Bc5 4. Bg2 d6 5. O-O Nf6 0-1`);
+
+  const profile = buildOpponentProfile([g1, g2], { name: 'AkiraAwesome' });
+  const c44 = profile.topOpeningsWhite.find((o) => o.ecoCode === 'C44');
+  assert.ok(c44, 'Expected C44 line in topOpeningsWhite');
+  assert.deepEqual(
+    c44.movesSan,
+    ['e4', 'e5', 'g3', 'Nc6', 'Nf3'],
+    `Expected clean 5-ply C44 ECO prefix without 4... Nxe4 blunder, got ${c44.movesSan.join(' ')}`
+  );
+  assert.equal(c44.movesUci.includes('f6e4'), false);
+});
+
+test('antiOpening trims legacy blunder lines, ranks SF-sound deviations over book, and rejects 4... Nxe4??', async () => {
+  const raw = await fs.readFile(path.join(ROOT, 'public', 'data', 'eco.json'), 'utf8');
+  setEcoDictionaryForTests(JSON.parse(raw));
+
+  const [g1] = parseMultiPgn(`[Event "Live"]
+[White "AkiraAwesome"]
+[Black "Opp1"]
+[Result "1-0"]
+
+1. e4 e5 2. g3 Nc6 3. Nf3 Nf6 4. d3 Nxe4 5. dxe4 1-0`);
+
+  const [g2] = parseMultiPgn(`[Event "Live"]
+[White "AkiraAwesome"]
+[Black "Opp2"]
+[Result "0-1"]
+
+1. e4 e5 2. g3 Nc6 3. Nf3 Nf6 4. d3 Bc5 5. Bg2 d6 0-1`);
+
+  const [g3] = parseMultiPgn(`[Event "Live"]
+[White "AkiraAwesome"]
+[Black "Opp3"]
+[Result "1-0"]
+
+1. e4 e5 2. g3 Nc6 3. Nf3 Nf6 4. d3 Be7 5. Bg2 O-O 1-0`);
+
+  const profile = buildOpponentProfile([g1, g2, g3], { name: 'AkiraAwesome' });
+
+  // 1. Legacy cached IndexedDB line containing post-ECO blunder 4... Nxe4 is cleanly trimmed to ECO ply 5
+  const legacyLine = {
+    ...profile.topOpeningsWhite[0],
+    movesSan: ['e4', 'e5', 'g3', 'Nc6', 'Nf3', 'Nf6', 'd3', 'Nxe4'],
+    movesUci: ['e2e4', 'e7e5', 'g2g3', 'b8c6', 'g1f3', 'g8f6', 'd2d3', 'f6e4'],
+  };
+  const trimmed = trimOpeningLineToEco(legacyLine);
+  assert.equal(trimmed.trimmed, true);
+  assert.deepEqual(trimmed.movesSan, ['e4', 'e5', 'g3', 'Nc6', 'Nf3']);
+
+  // Position after 1. e4 e5 2. g3 Nc6 3. Nf3 Nf6 4. d3 (Black to move)
+  const fenBefore4Black = g1.nodes[g1.mainlineIds[7]].fen;
+  const fenAfterBlunder = g1.nodes[g1.mainlineIds[8]].fen; // after 4... Nxe4??
+  const fenAfterBc5 = g2.nodes[g2.mainlineIds[8]].fen; // after 4... Bc5 (AkiraAwesome 0% winrate!)
+  const fenAfterBe7 = g3.nodes[g3.mainlineIds[8]].fen; // after 4... Be7 (AkiraAwesome 100% winrate!)
+  const [gD5] = parseMultiPgn('1. e4 e5 2. g3 Nc6 3. Nf3 Nf6 4. d3 d5');
+  const fenAfterD5 = gD5.nodes[gD5.mainlineIds[8]].fen; // out of AkiraAwesome's book!
+
+  // Mock Stockfish MultiPV lines (White perspective: negative = better for Black)
+  const sfLines = [
+    { multipv: 1, depth: 12, scoreCp: -15, pvUci: ['d7d5', 'e4d5'], pvSan: ['d5', 'exd5'] },
+    { multipv: 2, depth: 12, scoreCp: -10, pvUci: ['f8c5', 'f1g2'], pvSan: ['Bc5', 'Bg2'] },
+    { multipv: 3, depth: 12, scoreCp: 5, pvUci: ['f8e7', 'f1g2'], pvSan: ['Be7', 'Bg2'] },
+    { multipv: 4, depth: 12, scoreCp: 380, pvUci: ['f6e4', 'd3e4'], pvSan: ['Nxe4', 'dxe4'] },
+  ];
+
+  const ranked = rankAntiOpeningCandidates({
+    fen: fenBefore4Black,
+    userColor: 'b',
+    profile,
+    engineLines: sfLines,
+  });
+
+  // 4... Bc5 (sound + 0% opponent winrate) and 4... d5 (sound + out of book) must rank above 4... Be7 (100% opp winrate) and 4... Nxe4?? (blunder)
+  assert.equal(ranked[0].san, 'Bc5', `Expected weak-branch sound move Bc5 first, got ${ranked[0].san}`);
+  assert.equal(ranked[0].bookStatus, 'weak_branch');
+  assert.equal(ranked[1].san, 'd5', `Expected out-of-book sound move d5 second, got ${ranked[1].san}`);
+  assert.equal(ranked[1].bookStatus, 'out_of_book');
+  const blunderCand = ranked.find((c) => c.san === 'Nxe4');
+  assert.equal(blunderCand?.isSound, false);
+  assert.equal(ranked[ranked.length - 1].san, 'Nxe4');
+
+  // Evaluating 4... Nxe4?? must REJECT as blunder with refutation dxe4
+  const blunderVerdict = evaluateUserAntiMove({
+    fenBefore: fenBefore4Black,
+    fenAfter: fenAfterBlunder,
+    moveUci: 'f6e4',
+    userColor: 'b',
+    profile,
+    precomputedLines: sfLines.slice(0, 3), // simulate Nxe4 not in top-3 -> uses afterMoveEval
+    afterMoveEval: { multipv: 1, depth: 10, scoreCp: 380, pvUci: ['d3e4'], pvSan: ['dxe4'] },
+  });
+  assert.equal(blunderVerdict.accepted, false);
+  assert.equal(blunderVerdict.severity, 'blunder');
+  assert.equal(blunderVerdict.refutationSan, 'dxe4');
+  assert.ok(blunderVerdict.cpLoss >= 350);
+
+  // Evaluating 4... d5 must ACCEPT as anti_hit (out_of_book)
+  const d5Verdict = evaluateUserAntiMove({
+    fenBefore: fenBefore4Black,
+    fenAfter: fenAfterD5,
+    moveUci: 'd7d5',
+    userColor: 'b',
+    profile,
+    precomputedLines: sfLines,
+  });
+  assert.equal(d5Verdict.accepted, true);
+  assert.equal(d5Verdict.severity, 'anti_hit');
+  assert.equal(d5Verdict.bookStatus, 'out_of_book');
+
+  // Evaluating 4... Bc5 must ACCEPT as anti_hit (weak_branch: 0% winrate)
+  const bc5Verdict = evaluateUserAntiMove({
+    fenBefore: fenBefore4Black,
+    fenAfter: fenAfterBc5,
+    moveUci: 'f8c5',
+    userColor: 'b',
+    profile,
+    precomputedLines: sfLines,
+  });
+  assert.equal(bc5Verdict.accepted, true);
+  assert.equal(bc5Verdict.severity, 'anti_hit');
+  assert.equal(bc5Verdict.bookStatus, 'weak_branch');
+  assert.equal(bc5Verdict.oppWinRate, 0);
+
+  // Evaluating 4... Be7 must ACCEPT as solid (main book, 20 cp loss <= 60)
+  const be7Verdict = evaluateUserAntiMove({
+    fenBefore: fenBefore4Black,
+    fenAfter: fenAfterBe7,
+    moveUci: 'f8e7',
+    userColor: 'b',
+    profile,
+    precomputedLines: sfLines,
+  });
+  assert.equal(be7Verdict.accepted, true);
+  assert.equal(be7Verdict.severity, 'solid');
+  assert.equal(be7Verdict.bookStatus, 'main_book');
+
+  // Opponent prepared branches at fenBefore4Black list Bc5, Be7, Nxe4 — and NOT d5
+  const prepared = getOpponentPreparedBranches(profile, 'w', fenBefore4Black);
+  assert.ok(prepared.some((p) => p.userMoveSan === 'Bc5' && p.oppWinRate === 0));
+  assert.ok(prepared.some((p) => p.userMoveSan === 'Be7' && p.oppWinRate === 100));
+  assert.equal(prepared.some((p) => p.userMoveSan === 'd5'), false);
+
+  // Opponent book reply after 4... Bc5 is 5. Bg2 (book), whereas after 4... d5 is null (out of book!)
+  const oppReplyBc5 = pickOpponentOpeningMove({
+    fen: fenAfterBc5,
+    ply: 8,
+    profile,
+    opponentColor: 'w',
+    guideUci: trimmed.movesUci,
+    onGuideTrack: false,
+  });
+  assert.equal(oppReplyBc5?.san, 'Bg2');
+  assert.equal(oppReplyBc5?.source, 'book');
+
+  const oppReplyD5 = pickOpponentOpeningMove({
+    fen: fenAfterD5,
+    ply: 8,
+    profile,
+    opponentColor: 'w',
+    guideUci: trimmed.movesUci,
+    onGuideTrack: false,
+  });
+  assert.equal(oppReplyD5, null, 'Expected null when opponent is taken out of book');
+});
+
+test('Chess.com import retries transient Cloudflare/mobile network failures and preserves partial archives', async () => {
+  const origFetch = globalThis.fetch;
+  clearExternalImportCache();
+  try {
+    let archiveAttempts = 0;
+    let decAttempts = 0;
+    let novAttempts = 0;
+    const progressLog = [];
+
+    globalThis.fetch = async (url) => {
+      const s = String(url);
+      if (s.endsWith('/games/archives')) {
+        archiveAttempts++;
+        // Simulate Cloudflare CORS-masked 429 / mobile TLS drop on attempt 1, succeed on attempt 2
+        if (archiveAttempts === 1) {
+          throw new TypeError('Failed to fetch');
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            archives: [
+              'https://api.chess.com/pub/player/mobiletest/games/2026/11',
+              'https://api.chess.com/pub/player/mobiletest/games/2026/12',
+            ],
+          }),
+        };
+      }
+      if (s.endsWith('/2026/12')) {
+        decAttempts++;
+        // Simulate 503 on first try, succeed on retry
+        if (decAttempts === 1) {
+          return { ok: false, status: 503, headers: new Headers(), json: async () => ({}) };
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            games: [
+              {
+                rules: 'chess',
+                time_class: 'blitz',
+                pgn: '[White "MobileTest"]\n[Black "Opp1"]\n[Result "1-0"]\n\n1. e4 e5 2. Nf3 Nc6 1-0',
+              },
+              {
+                rules: 'chess',
+                time_class: 'blitz',
+                pgn: '[White "Opp2"]\n[Black "MobileTest"]\n[Result "0-1"]\n\n1. d4 d5 2. c4 e6 0-1',
+              },
+            ],
+          }),
+        };
+      }
+      if (s.endsWith('/2026/11')) {
+        novAttempts++;
+        // Permanently fail older month -> must NOT discard the 2 games already fetched from 2026/12!
+        throw new TypeError('Failed to fetch');
+      }
+      throw new Error(`Unexpected URL: ${s}`);
+    };
+
+    const games = await importExternalGames({
+      platform: 'chesscom',
+      username: 'MobileTest',
+      maxGames: 25,
+      timeoutMs: 300,
+      maxRetries: 2,
+      archiveDelayMs: 0,
+      onProgress: (m) => progressLog.push(m),
+    });
+
+    assert.equal(archiveAttempts, 2, 'archives endpoint should recover on retry #2');
+    assert.equal(decAttempts, 2, '2026/12 archive should recover from 503 on retry #2');
+    assert.equal(novAttempts, 2, 'older archive should retry at most once once games are collected');
+    assert.equal(games.length, 2, 'already-collected games must be preserved when an older archive fails');
+    assert.ok(progressLog.some((m) => m.includes('повтор')), 'progress callback should report retries');
+  } finally {
+    globalThis.fetch = origFetch;
+    clearExternalImportCache();
+  }
 });

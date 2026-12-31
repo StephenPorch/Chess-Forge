@@ -8,6 +8,9 @@ export interface ExternalImportOptions {
   perfType?: string; // e.g. 'blitz,rapid,classical'
   signal?: AbortSignal;
   timeoutMs?: number;
+  maxRetries?: number;
+  archiveDelayMs?: number;
+  onProgress?: (message: string) => void;
 }
 
 /**
@@ -84,8 +87,31 @@ export function mergeGamesWithoutDuplicates(
   return { merged: [...added, ...existing], added };
 }
 
-const DEFAULT_FETCH_TIMEOUT_MS = 20_000;
+const DEFAULT_FETCH_TIMEOUT_MS = 30_000;
+const DEFAULT_MAX_RETRIES = 2; // 3 total attempts
+const DEFAULT_ARCHIVE_DELAY_MS = 280;
 const MAX_CHESSCOM_ARCHIVES = 24;
+const ARCHIVES_CACHE_TTL_MS = 3 * 60 * 1000;
+
+const chessComArchivesCache = new Map<string, { expiresAt: number; archives: string[] }>();
+
+export function clearExternalImportCache(): void {
+  chessComArchivesCache.clear();
+}
+
+type RetryableKind = 'network' | 'timeout' | 'rate_limit' | 'server';
+
+class RetryableFetchError extends Error {
+  readonly kind: RetryableKind;
+  readonly retryAfterMs?: number;
+
+  constructor(message: string, kind: RetryableKind, retryAfterMs?: number) {
+    super(message);
+    this.name = 'RetryableFetchError';
+    this.kind = kind;
+    this.retryAfterMs = retryAfterMs;
+  }
+}
 
 function isAbortError(err: unknown): boolean {
   return (
@@ -94,8 +120,57 @@ function isAbortError(err: unknown): boolean {
   );
 }
 
-function makeTimeoutError(timeoutMs: number): Error {
-  return new Error(`Превышено время ожидания ответа сервера (${Math.round(timeoutMs / 1000)} с).`);
+function makeTimeoutError(timeoutMs: number): RetryableFetchError {
+  return new RetryableFetchError(
+    `Превышено время ожидания ответа сервера (${Math.max(1, Math.round(timeoutMs / 1000))} с). Попробуйте меньшую выборку (25 партий) или повторите попытку.`,
+    'timeout'
+  );
+}
+
+function makeNetworkError(platform: 'lichess' | 'chesscom'): RetryableFetchError {
+  if (platform === 'chesscom') {
+    return new RetryableFetchError(
+      'Не удалось связаться с Chess.com (сеть, VPN или лимит Cloudflare). Попробуйте ещё раз, уменьшите выборку до 25 партий или временно смените сеть/VPN.',
+      'network'
+    );
+  }
+  return new RetryableFetchError(
+    'Ошибка сети при загрузке партий с Lichess. Проверьте подключение к интернету и повторите попытку.',
+    'network'
+  );
+}
+
+function parseRetryAfterMs(res: Response): number | undefined {
+  const raw = res.headers?.get?.('retry-after');
+  if (!raw) return undefined;
+  const sec = Number(raw);
+  if (Number.isFinite(sec) && sec > 0) {
+    return Math.min(4000, Math.round(sec * 1000));
+  }
+  return undefined;
+}
+
+function sleepWithSignal(ms: number, signal?: AbortSignal): Promise<void> {
+  if (ms <= 0) {
+    if (signal?.aborted) {
+      return Promise.reject(new DOMException('Импорт отменён.', 'AbortError'));
+    }
+    return Promise.resolve();
+  }
+  if (signal?.aborted) {
+    return Promise.reject(new DOMException('Импорт отменён.', 'AbortError'));
+  }
+  return new Promise<void>((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new DOMException('Импорт отменён.', 'AbortError'));
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
 }
 
 function raceWithSignal<T>(
@@ -137,6 +212,7 @@ async function fetchAndReadWithTimeout<T>(
   url: string,
   init: RequestInit,
   opts: {
+    platform: 'lichess' | 'chesscom';
     signal?: AbortSignal;
     timeoutMs?: number;
     mode: 'text' | 'json';
@@ -164,13 +240,18 @@ async function fetchAndReadWithTimeout<T>(
   let res: Response | null = null;
   try {
     try {
-      res = await fetch(url, { ...init, signal: controller.signal });
+      res = await fetch(url, {
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+        ...init,
+        signal: controller.signal,
+      });
     } catch (err) {
       if (timedOut) throw makeTimeoutError(safeTimeout);
       if (isAbortError(err) || controller.signal.aborted) {
         throw new DOMException('Импорт отменён.', 'AbortError');
       }
-      throw new Error('Ошибка сети при загрузке партий. Проверьте подключение к интернету.');
+      throw makeNetworkError(opts.platform);
     }
 
     const action = opts.onResponse ? opts.onResponse(res) : 'read';
@@ -205,7 +286,10 @@ async function fetchAndReadWithTimeout<T>(
       if (opts.mode === 'json' && err instanceof SyntaxError) {
         return { res, body: null };
       }
-      throw new Error('Ошибка чтения ответа сервера при загрузке партий.');
+      throw new RetryableFetchError(
+        'Обрыв соединения при чтении ответа сервера. Повторите попытку.',
+        'network'
+      );
     }
   } finally {
     clearTimeout(timer);
@@ -213,10 +297,76 @@ async function fetchAndReadWithTimeout<T>(
   }
 }
 
+/**
+ * Wraps fetchAndReadWithTimeout with bounded exponential backoff retries on transient
+ * mobile/VPN/Cloudflare failures (network/CORS-masked 429, HTTP 429, HTTP 5xx, timeout).
+ */
+async function fetchAndReadWithRetry<T>(
+  url: string,
+  init: RequestInit,
+  opts: {
+    platform: 'lichess' | 'chesscom';
+    signal?: AbortSignal;
+    timeoutMs: number;
+    maxRetries: number;
+    mode: 'text' | 'json';
+    onResponse?: (res: Response) => 'read' | 'skip';
+    onRetry?: (attempt: number, totalAttempts: number, kind: RetryableKind) => void;
+  }
+): Promise<{ res: Response; body: T | null }> {
+  const totalAttempts = Math.max(1, Math.min(4, Math.floor(opts.maxRetries) + 1));
+  const baseBackoffMs = Math.min(750, Math.max(20, Math.round(opts.timeoutMs / 12)));
+
+  let lastErr: unknown;
+  for (let attempt = 1; attempt <= totalAttempts; attempt++) {
+    try {
+      return await fetchAndReadWithTimeout<T>(url, init, {
+        platform: opts.platform,
+        signal: opts.signal,
+        timeoutMs: opts.timeoutMs,
+        mode: opts.mode,
+        onResponse: opts.onResponse,
+      });
+    } catch (err) {
+      lastErr = err;
+      if (isAbortError(err) || opts.signal?.aborted) {
+        throw err;
+      }
+      if (!(err instanceof RetryableFetchError) || attempt >= totalAttempts) {
+        throw err;
+      }
+      opts.onRetry?.(attempt + 1, totalAttempts, err.kind);
+      const expDelay = baseBackoffMs * Math.pow(2, attempt - 1);
+      const jitter = Math.round(Math.random() * Math.min(250, baseBackoffMs * 0.4));
+      const delayMs = err.retryAfterMs ? Math.max(err.retryAfterMs, expDelay) : expDelay + jitter;
+      await sleepWithSignal(delayMs, opts.signal);
+    }
+  }
+  throw lastErr;
+}
+
+function formatArchiveMonthLabel(archiveUrl: string): string {
+  const m = archiveUrl.match(/\/games\/(\d{4})\/(\d{2})$/);
+  return m ? `${m[1]}/${m[2]}` : 'архив';
+}
+
 export async function importExternalGames(opts: ExternalImportOptions): Promise<GameRecord[]> {
   const username = normalizeExternalUsername(opts.username, opts.platform);
   const maxGames = Math.min(Math.max(Math.round(opts.maxGames ?? 20), 1), 100);
-  const timeoutMs = opts.timeoutMs ?? DEFAULT_FETCH_TIMEOUT_MS;
+  const timeoutMs =
+    opts.timeoutMs !== undefined && Number.isFinite(opts.timeoutMs) && opts.timeoutMs > 0
+      ? opts.timeoutMs
+      : DEFAULT_FETCH_TIMEOUT_MS;
+  const maxRetries =
+    opts.maxRetries !== undefined && Number.isFinite(opts.maxRetries) && opts.maxRetries >= 0
+      ? Math.min(3, Math.floor(opts.maxRetries))
+      : DEFAULT_MAX_RETRIES;
+  const archiveDelayMs =
+    opts.archiveDelayMs !== undefined && Number.isFinite(opts.archiveDelayMs) && opts.archiveDelayMs >= 0
+      ? opts.archiveDelayMs
+      : timeoutMs < 1000
+        ? 0
+        : DEFAULT_ARCHIVE_DELAY_MS;
 
   if (!username) {
     throw new Error('Укажите имя пользователя.');
@@ -235,20 +385,33 @@ export async function importExternalGames(opts: ExternalImportOptions): Promise<
     if (opts.perfType && opts.perfType !== 'all') {
       params.set('perfType', opts.perfType);
     }
+    opts.onProgress?.(`Lichess: загружаю до ${maxGames} партий ${username}...`);
     const url = `https://lichess.org/api/games/user/${encodeURIComponent(username)}?${params.toString()}`;
-    const { body: pgnText } = await fetchAndReadWithTimeout<string>(
+    const { body: pgnText } = await fetchAndReadWithRetry<string>(
       url,
       { headers: { Accept: 'application/x-chess-pgn' } },
       {
+        platform: 'lichess',
         signal: opts.signal,
         timeoutMs,
+        maxRetries,
         mode: 'text',
+        onRetry: (nextAttempt, total) => {
+          opts.onProgress?.(`Lichess: сбой сети, повтор (${nextAttempt}/${total})...`);
+        },
         onResponse: (res) => {
           if (res.status === 404) {
             throw new Error(`Игрок «${username}» не найден на Lichess.`);
           }
           if (res.status === 429) {
-            throw new Error('Lichess временно ограничил запросы (429). Подождите минуту.');
+            throw new RetryableFetchError(
+              'Lichess временно ограничил запросы (429). Подождите минуту.',
+              'rate_limit',
+              parseRetryAfterMs(res)
+            );
+          }
+          if (res.status >= 500 && res.status <= 599) {
+            throw new RetryableFetchError(`Временная ошибка Lichess API: HTTP ${res.status}`, 'server');
           }
           if (!res.ok) {
             throw new Error(`Ошибка Lichess API: HTTP ${res.status}`);
@@ -265,33 +428,64 @@ export async function importExternalGames(opts: ExternalImportOptions): Promise<
   }
 
   // Chess.com Public API
-  const archivesUrl = `https://api.chess.com/pub/player/${encodeURIComponent(username.toLowerCase())}/games/archives`;
-  const { body: archJson } = await fetchAndReadWithTimeout<{ archives?: unknown }>(
-    archivesUrl,
-    {},
-    {
-      signal: opts.signal,
-      timeoutMs,
-      mode: 'json',
-      onResponse: (archRes) => {
-        if (archRes.status === 404) {
-          throw new Error(`Игрок «${username}» не найден на Chess.com.`);
-        }
-        if (archRes.status === 429) {
-          throw new Error('Chess.com временно ограничил запросы (429). Подождите немного.');
-        }
-        if (!archRes.ok) {
-          throw new Error(`Ошибка Chess.com API: HTTP ${archRes.status}`);
-        }
-        return 'read';
-      },
+  const userKey = username.toLowerCase();
+  const cached = chessComArchivesCache.get(userKey);
+  let archives: string[];
+
+  if (cached && cached.expiresAt > Date.now()) {
+    archives = cached.archives;
+  } else {
+    opts.onProgress?.(`Chess.com: запрашиваю список архивов ${username}...`);
+    const archivesUrl = `https://api.chess.com/pub/player/${encodeURIComponent(userKey)}/games/archives`;
+    const { body: archJson } = await fetchAndReadWithRetry<{ archives?: unknown }>(
+      archivesUrl,
+      {},
+      {
+        platform: 'chesscom',
+        signal: opts.signal,
+        timeoutMs,
+        maxRetries,
+        mode: 'json',
+        onRetry: (nextAttempt, total) => {
+          opts.onProgress?.(`Chess.com: нестабильный ответ, повтор (${nextAttempt}/${total})...`);
+        },
+        onResponse: (archRes) => {
+          if (archRes.status === 404) {
+            throw new Error(`Игрок «${username}» не найден на Chess.com.`);
+          }
+          if (archRes.status === 429) {
+            throw new RetryableFetchError(
+              'Chess.com временно ограничил запросы (429). Подождите 15–30 секунд и попробуйте снова.',
+              'rate_limit',
+              parseRetryAfterMs(archRes)
+            );
+          }
+          if (archRes.status >= 500 && archRes.status <= 599) {
+            throw new RetryableFetchError(
+              `Временная ошибка Chess.com API: HTTP ${archRes.status}`,
+              'server'
+            );
+          }
+          if (!archRes.ok) {
+            throw new Error(`Ошибка Chess.com API: HTTP ${archRes.status}`);
+          }
+          return 'read';
+        },
+      }
+    );
+    archives = Array.isArray(archJson?.archives)
+      ? archJson.archives.filter(
+          (u): u is string => typeof u === 'string' && u.startsWith('https://api.chess.com/')
+        )
+      : [];
+    if (archives.length > 0) {
+      chessComArchivesCache.set(userKey, {
+        expiresAt: Date.now() + ARCHIVES_CACHE_TTL_MS,
+        archives,
+      });
     }
-  );
-  const archives = Array.isArray(archJson?.archives)
-    ? archJson.archives.filter(
-        (u): u is string => typeof u === 'string' && u.startsWith('https://api.chess.com/')
-      )
-    : [];
+  }
+
   if (archives.length === 0) {
     throw new Error(`У игрока «${username}» нет архивов партий на Chess.com.`);
   }
@@ -307,35 +501,81 @@ export async function importExternalGames(opts: ExternalImportOptions): Promise<
         )
       : null;
 
-  // Fetch from most recent month backwards (capped to avoid excessive sequential requests)
+  // Fetch from most recent month backwards with gentle pacing so Cloudflare/mobile VPN
+  // does not rate-limit bursts, and preserve already-collected games on later drops.
   const oldestIdx = Math.max(0, archives.length - MAX_CHESSCOM_ARCHIVES);
+  let fetchedArchives = 0;
+
   for (let i = archives.length - 1; i >= oldestIdx && pgns.length < maxGames; i--) {
     if (opts.signal?.aborted) {
       throw new DOMException('Импорт отменён.', 'AbortError');
     }
-    let stopOnRateLimit = false;
-    const { body: mJson } = await fetchAndReadWithTimeout<{
-      games?: Array<{ pgn?: string; rules?: string; time_class?: string }>;
-    }>(
-      archives[i],
-      {},
-      {
-        signal: opts.signal,
-        timeoutMs,
-        mode: 'json',
-        onResponse: (mRes) => {
-          if (mRes.status === 429) {
-            if (pgns.length > 0) {
-              stopOnRateLimit = true;
-              return 'skip';
-            }
-            throw new Error('Chess.com временно ограничил запросы (429). Подождите немного.');
-          }
-          return mRes.ok ? 'read' : 'skip';
-        },
-      }
+    if (fetchedArchives > 0 && archiveDelayMs > 0) {
+      await sleepWithSignal(archiveDelayMs, opts.signal);
+    }
+    fetchedArchives++;
+
+    const monthLabel = formatArchiveMonthLabel(archives[i]);
+    opts.onProgress?.(
+      pgns.length > 0
+        ? `Chess.com: архив ${monthLabel} (собрано ${pgns.length}/${maxGames} парт.)...`
+        : `Chess.com: загружаю архив ${monthLabel}...`
     );
+
+    let mJson: { games?: Array<{ pgn?: string; rules?: string; time_class?: string }> } | null = null;
+    let stopOnRateLimit = false;
+    try {
+      const res = await fetchAndReadWithRetry<{
+        games?: Array<{ pgn?: string; rules?: string; time_class?: string }>;
+      }>(
+        archives[i],
+        {},
+        {
+          platform: 'chesscom',
+          signal: opts.signal,
+          timeoutMs,
+          // Once we already have games, use at most 1 retry on older months to avoid hanging on mobile
+          maxRetries: pgns.length > 0 ? Math.min(1, maxRetries) : maxRetries,
+          mode: 'json',
+          onRetry: (nextAttempt, total) => {
+            opts.onProgress?.(`Chess.com (${monthLabel}): повтор (${nextAttempt}/${total})...`);
+          },
+          onResponse: (mRes) => {
+            if (mRes.status === 429) {
+              // If we already collected recent games, stop immediately instead of hammering 429
+              if (pgns.length > 0) {
+                stopOnRateLimit = true;
+                return 'skip';
+              }
+              throw new RetryableFetchError(
+                'Chess.com временно ограничил запросы (429). Подождите 15–30 секунд и попробуйте снова.',
+                'rate_limit',
+                parseRetryAfterMs(mRes)
+              );
+            }
+            if (mRes.status >= 500 && mRes.status <= 599) {
+              throw new RetryableFetchError(
+                `Временная ошибка Chess.com API: HTTP ${mRes.status}`,
+                'server'
+              );
+            }
+            return mRes.ok ? 'read' : 'skip';
+          },
+        }
+      );
+      mJson = res.body;
+    } catch (err) {
+      if (isAbortError(err) || opts.signal?.aborted) {
+        throw err;
+      }
+      // Preserve already-downloaded games instead of discarding the whole batch on a later archive failure
+      if (pgns.length > 0) {
+        break;
+      }
+      throw err;
+    }
     if (stopOnRateLimit) break;
+
     if (!mJson) continue;
     const monthGames = (mJson.games ?? []).slice().reverse();
     for (const g of monthGames) {

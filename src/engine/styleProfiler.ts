@@ -301,6 +301,17 @@ export function buildOpponentProfile(
       movesSan: string[];
       movesUci: string[];
       fenEnd: string;
+      variants: Map<
+        string,
+        {
+          count: number;
+          name: string;
+          ruName?: string;
+          movesSan: string[];
+          movesUci: string[];
+          fenEnd: string;
+        }
+      >;
     }
   >();
 
@@ -661,16 +672,41 @@ export function buildOpponentProfile(
       const familyKey = `${color}_${detectedEco.code}`;
       ecoCodeCounts.set(detectedEco.code.slice(0, 2), (ecoCodeCounts.get(detectedEco.code.slice(0, 2)) ?? 0) + 1);
       const existing = ecoBucket.get(familyKey);
-      const lineLen = Math.min(game.mainlineIds.length - 1, Math.max(detectedEco.ply, 8));
+      // Slice strictly to the verified ECO ply — never pull unverified post-ECO moves
+      // from a single game (which may include random opponent blunders).
+      const ecoPly =
+        detectedEco.ply > 0
+          ? Math.min(game.mainlineIds.length - 1, detectedEco.ply)
+          : Math.min(game.mainlineIds.length - 1, 4);
       const sliceNodes = game.mainlineIds
-        .slice(1, lineLen + 1)
+        .slice(1, ecoPly + 1)
         .map((id) => game.nodes[id])
         .filter((nd): nd is MoveNode => Boolean(nd));
       const movesSan = sliceNodes.map((nd) => nd.san);
       const movesUci = sliceNodes.map((nd) => nd.uci);
       const fenEnd = sliceNodes[sliceNodes.length - 1]?.fen ?? game.initialFen;
+      const variantKey = movesUci.join(' ');
 
       if (!existing) {
+        const variants = new Map<
+          string,
+          {
+            count: number;
+            name: string;
+            ruName?: string;
+            movesSan: string[];
+            movesUci: string[];
+            fenEnd: string;
+          }
+        >();
+        variants.set(variantKey, {
+          count: 1,
+          name: detectedEco.name,
+          ruName: detectedEco.ruName,
+          movesSan,
+          movesUci,
+          fenEnd,
+        });
         ecoBucket.set(familyKey, {
           ecoCode: detectedEco.code,
           name: detectedEco.name,
@@ -684,6 +720,7 @@ export function buildOpponentProfile(
           movesSan,
           movesUci,
           fenEnd,
+          variants,
         });
       } else {
         existing.gamesCount++;
@@ -693,6 +730,19 @@ export function buildOpponentProfile(
         }
         existing.cpSum += gameOpeningCpSum;
         existing.cpCount += gameOpeningCpCnt;
+        const vEntry = existing.variants.get(variantKey);
+        if (vEntry) {
+          vEntry.count++;
+        } else {
+          existing.variants.set(variantKey, {
+            count: 1,
+            name: detectedEco.name,
+            ruName: detectedEco.ruName,
+            movesSan,
+            movesUci,
+            fenEnd,
+          });
+        }
       }
     }
   }
@@ -844,24 +894,34 @@ export function buildOpponentProfile(
         (o.gamesCount >= 2 && winRate <= 42) || (avgCpLoss !== undefined && avgCpLoss >= 62);
       const isStrength =
         o.gamesCount >= 2 && winRate >= 64 && (avgCpLoss === undefined || avgCpLoss <= 45);
+      // Select the most frequent clean ECO prefix for this ECO bucket
+      // (tie-break: shorter, more general ECO trunk).
+      const bestVariant = [...o.variants.values()].sort(
+        (a, b) => b.count - a.count || a.movesUci.length - b.movesUci.length
+      )[0];
+      const name = bestVariant?.name ?? o.name;
+      const ruName = bestVariant?.ruName ?? o.ruName;
+      const movesSan = bestVariant?.movesSan ?? o.movesSan;
+      const movesUci = bestVariant?.movesUci ?? o.movesUci;
+      const fenEnd = bestVariant?.fenEnd ?? o.fenEnd;
       return {
         id: `${o.playerColor}_${o.ecoCode}`,
         ecoCode: o.ecoCode,
-        name: o.name,
-        ruName: o.ruName,
+        name,
+        ruName,
         playerColor: o.playerColor,
         gamesCount: o.gamesCount,
         winRate,
         avgCpLoss,
         isWeakness,
         isStrength,
-        movesSan: o.movesSan,
-        movesUci: o.movesUci,
-        fenEnd: o.fenEnd,
+        movesSan,
+        movesUci,
+        fenEnd,
         antiPlan: buildAntiOpeningPlan(
           {
             ecoCode: o.ecoCode,
-            name: o.name,
+            name,
             playerColor: o.playerColor,
             gamesCount: o.gamesCount,
             winRate,
