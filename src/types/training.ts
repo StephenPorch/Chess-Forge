@@ -155,6 +155,15 @@ export interface WoodpeckerSet {
   currentPuzzleIndex: number;
 }
 
+export interface DailyActivityEntry {
+  tactics: number;
+  openings: number;
+  studies: number;
+  lessons: number;
+  analyzed: number;
+  xp: number;
+}
+
 export interface TrainingProfile {
   key: string; // 'default'
   puzzleRating: number;
@@ -168,5 +177,6 @@ export interface TrainingProfile {
   completedStudyIds: string[];
   customPuzzles: TacticPuzzle[];
   customOpenings: OpeningRepertoire[];
+  dailyActivity?: Record<string, DailyActivityEntry>;
   updatedAt: number;
 }

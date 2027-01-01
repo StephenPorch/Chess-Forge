@@ -13,9 +13,9 @@ import {
   Plus,
   RefreshCw,
   ShieldCheck,
-  Sparkles,
   Square as SquareIcon,
   Swords,
+  Target,
   Trash2,
   TrendingDown,
   TrendingUp,
@@ -599,7 +599,7 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
                   <span
                     className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-bold ${
                       active
-                        ? 'bg-[var(--accent-primary)] text-[#121212]'
+                        ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
                         : 'bg-[var(--bg-elevated)] text-[var(--accent-primary)]'
                     }`}
                   >
@@ -625,16 +625,16 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
           <div className="cf-card p-5">
             <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
               <div className="flex min-w-0 items-start gap-3.5">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-primary)] font-mono text-base font-black text-[#121212] shadow-md">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-primary)] font-mono text-base font-black text-[var(--accent-primary-ink)] shadow-md">
                   {activeProfile.avatarBadge ?? activeProfile.name.slice(0, 2).toUpperCase()}
                 </div>
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="text-lg font-bold tracking-tight">{activeProfile.name}</h1>
+                    <h1 className="font-display text-xl font-semibold tracking-tight">{activeProfile.name}</h1>
                     <span className="rounded-md bg-[var(--accent-primary-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-primary)]">
                       {activeProfile.styleArchetype}
                     </span>
-                    <span className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]">
+                    <span className="cf-num rounded-md bg-[var(--bg-elevated)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]">
                       ~{activeProfile.estimatedElo} Elo
                     </span>
                     {activeProfile.externalSource && (
@@ -709,7 +709,7 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
             </div>
 
             {syncStatusText && syncingProfileId === activeProfile.id && (
-              <div className="mt-3 flex items-center gap-2 rounded-xl border border-[var(--accent-primary)]/35 bg-[var(--accent-primary-soft)] px-3 py-2 text-xs text-[var(--accent-primary)]">
+              <div className="mt-3 flex items-center gap-2 rounded-xl border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] px-3 py-2 text-xs text-[var(--accent-primary)]">
                 <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
                 <span>{syncStatusText}</span>
               </div>
@@ -816,14 +816,14 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('overview')}
-              className={`cf-btn px-4 py-2 text-xs ${activeTab === 'overview' ? 'cf-chip-active' : ''}`}
+              className={`cf-btn px-4 text-xs ${activeTab === 'overview' ? 'cf-chip-active' : ''}`}
             >
-              <Sparkles className="h-3.5 w-3.5" /> Обзор и Style DNA
+              <Target className="h-3.5 w-3.5" /> Обзор и Style DNA
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('openings')}
-              className={`cf-btn px-4 py-2 text-xs ${activeTab === 'openings' ? 'cf-chip-active' : ''}`}
+              className={`cf-btn px-4 text-xs ${activeTab === 'openings' ? 'cf-chip-active' : ''}`}
             >
               <BookOpen className="h-3.5 w-3.5" /> Дебюты и анти-дебют (
               {activeProfile.topOpeningsWhite.length + activeProfile.topOpeningsBlack.length})
@@ -831,7 +831,7 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('puzzles')}
-              className={`cf-btn px-4 py-2 text-xs ${activeTab === 'puzzles' ? 'cf-chip-active' : ''}`}
+              className={`cf-btn px-4 text-xs ${activeTab === 'puzzles' ? 'cf-chip-active' : ''}`}
             >
               <Crosshair className="h-3.5 w-3.5" /> Задачи из партий ({activeProfile.puzzles.length})
             </button>
@@ -1209,11 +1209,11 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
                             key={p.id}
                             type="button"
                             onClick={() => setPuzzleIdx(idx)}
-                            className={`flex h-8 w-8 items-center justify-center rounded-lg border font-mono text-xs font-semibold transition ${
+                            className={`cf-num flex h-9 w-9 items-center justify-center rounded-lg border font-mono text-xs font-semibold transition ${
                               idx === puzzleIdx
-                                ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[#121212]'
+                                ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
                                 : solvedPuzzleIds.has(p.id)
-                                  ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                                  ? 'border-[var(--accent-emerald)] bg-[var(--accent-emerald-soft)] text-[var(--accent-emerald)]'
                                   : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
                             }`}
                           >
@@ -1386,7 +1386,7 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
               </label>
 
               {extBusyText && (
-                <div className="flex items-center gap-2 rounded-lg border border-[var(--accent-primary)]/35 bg-[var(--accent-primary-soft)] p-3 text-xs text-[var(--accent-primary)]">
+                <div className="flex items-center gap-2 rounded-lg border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] p-3 text-xs text-[var(--accent-primary)]">
                   <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
                   <span>{extBusyText}</span>
                 </div>

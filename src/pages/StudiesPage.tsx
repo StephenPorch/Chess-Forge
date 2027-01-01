@@ -16,6 +16,7 @@ import type { StudyCategory, StudyItem, TrainingProfile } from '../types/trainin
 import { createEmptyGame } from '../chess/pgnParser';
 import { stockfish } from '../engine/stockfishClient';
 import { loadStudiesLibrary } from '../storage/contentLoader';
+import { recordDailyActivity } from '../training/dailyQuest';
 import { playChessSound } from '../utils/sound';
 import { EvalBar } from '../components/EvalBar';
 import { InteractiveBoard } from '../components/InteractiveBoard';
@@ -113,11 +114,17 @@ export const StudiesPage: React.FC<StudiesPageProps> = ({
   }, [activeStudy?.id]);
 
   const markStudyCompleted = (id: string) => {
-    if (completedSet.has(id)) return;
-    onUpdateProfile({
-      ...trainingProfile,
-      completedStudyIds: [...trainingProfile.completedStudyIds, id],
-    });
+    const nextIds = completedSet.has(id)
+      ? trainingProfile.completedStudyIds
+      : [...trainingProfile.completedStudyIds, id];
+    const updated = recordDailyActivity(
+      {
+        ...trainingProfile,
+        completedStudyIds: nextIds,
+      },
+      'studies'
+    );
+    onUpdateProfile(updated);
   };
 
   const handleIdeaMove = (from: Square, to: Square, promotion?: PieceSymbol) => {
@@ -286,7 +293,7 @@ export const StudiesPage: React.FC<StudiesPageProps> = ({
   };
 
   return (
-    <div className="mx-auto grid min-h-0 w-full max-w-[1520px] flex-1 grid-cols-1 items-start gap-4 p-3 sm:gap-5 sm:p-4 lg:grid-cols-[296px_minmax(0,1fr)_364px] lg:p-5">
+    <div className="mx-auto grid min-h-0 w-full max-w-[1520px] flex-1 grid-cols-1 items-start gap-4 px-2.5 py-2.5 sm:gap-5 sm:p-4 lg:grid-cols-[296px_minmax(0,1fr)_364px] lg:p-5">
       {/* LEFT: 48 Studies Catalog */}
       <aside className="cf-card order-3 flex max-h-[320px] min-w-0 flex-col overflow-hidden lg:order-1 lg:h-[676px] lg:max-h-none">
         <div className="space-y-2.5 border-b border-[var(--border-subtle)] p-3.5">
@@ -348,12 +355,12 @@ export const StudiesPage: React.FC<StudiesPageProps> = ({
       {/* CENTER: Study Board + Mode Switch */}
       <section className="order-1 flex min-w-0 flex-col items-center justify-start lg:order-2">
         <div className="w-full min-w-0 max-w-[min(100%,636px)] space-y-2.5">
-          <div className={`flex flex-wrap items-center justify-between gap-2 px-1 ${mode === 'playout' ? 'sm:pl-9' : ''}`}>
+          <div className={`flex flex-wrap items-center justify-between gap-2 px-1 ${mode === 'playout' ? 'pl-6 lg:pl-9' : ''}`}>
             <div className="min-w-0">
-              <div className="truncate text-sm font-bold">{activeStudy?.title ?? 'Этюды'}</div>
+              <div className="font-display truncate text-base font-semibold">{activeStudy?.title ?? 'Этюды'}</div>
               {activeStudy && (
                 <div className="truncate text-[11px] text-[var(--text-muted)]">
-                  {activeStudy.author} · Ход {activeStudy.sideToMove === 'w' ? 'белых' : 'чёрных'} (
+                  {activeStudy.author} — Ход {activeStudy.sideToMove === 'w' ? 'белых' : 'чёрных'} (
                   {activeStudy.goal === 'win' ? 'выигрыш' : 'ничья'})
                 </div>
               )}
@@ -406,7 +413,7 @@ export const StudiesPage: React.FC<StudiesPageProps> = ({
           </div>
 
           {/* Responsive controls: single row on desktop, clean wrap on narrow mobile */}
-          <div className={`flex flex-wrap items-center justify-between gap-2 ${mode === 'playout' ? 'sm:pl-9' : ''}`}>
+          <div className={`flex flex-wrap items-center justify-between gap-2 ${mode === 'playout' ? 'pl-6 lg:pl-9' : ''}`}>
             <div className="flex flex-wrap items-center gap-1.5">
               {mode === 'idea' && (
                 <button

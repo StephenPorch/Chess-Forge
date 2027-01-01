@@ -10,7 +10,6 @@ import {
   Lightbulb,
   Plus,
   RotateCcw,
-  Sparkles,
 } from 'lucide-react';
 import type { BoardArrow, Color, PieceSymbol, Square, UserPreferences } from '../types/chess';
 import type {
@@ -21,6 +20,7 @@ import type {
 } from '../types/training';
 import { parseMultiPgn } from '../chess/pgnParser';
 import { loadOpeningsLibrary } from '../storage/contentLoader';
+import { recordDailyActivity } from '../training/dailyQuest';
 import {
   createSrsCard,
   formatIntervalRu,
@@ -198,6 +198,7 @@ export const OpeningsPage: React.FC<OpeningsPageProps> = ({
       });
     const updated = reviewSrsCard(existing, quality);
     onSaveSrsCard(updated);
+    onUpdateProfile(recordDailyActivity(trainingProfile, 'openings'));
     playChessSound('success', prefs.overlays.soundEnabled);
 
     // Jump to next branch in same opening or reset
@@ -286,7 +287,7 @@ export const OpeningsPage: React.FC<OpeningsPageProps> = ({
     activeOp && activeBranch ? srsByRef.get(`${activeOp.id}::${activeBranch.id}`) : undefined;
 
   return (
-    <div className="mx-auto grid min-h-0 w-full max-w-[1520px] flex-1 grid-cols-1 items-start gap-4 p-3 sm:gap-5 sm:p-4 lg:grid-cols-[296px_minmax(0,1fr)_364px] lg:p-5">
+    <div className="mx-auto grid min-h-0 w-full max-w-[1520px] flex-1 grid-cols-1 items-start gap-4 px-2.5 py-2.5 sm:gap-5 sm:p-4 lg:grid-cols-[296px_minmax(0,1fr)_364px] lg:p-5">
       {/* LEFT: 18 Repertoires + Custom PGN + Due SRS */}
       <aside className="cf-card order-3 flex max-h-[320px] min-w-0 flex-col overflow-hidden lg:order-1 lg:h-[676px] lg:max-h-none">
         <div className="space-y-2.5 border-b border-[var(--border-subtle)] p-3.5">
@@ -336,9 +337,9 @@ export const OpeningsPage: React.FC<OpeningsPageProps> = ({
                 setSelectedBranchId(brId);
                 setViewMode('drill');
               }}
-              className="cf-btn cf-chip-active w-full py-1.5 text-[11px]"
+              className="cf-btn cf-chip-active w-full text-xs"
             >
-              <Sparkles className="h-3.5 w-3.5" /> Повторить по SRS ({dueOpeningCards.length})
+              <BookOpen className="h-3.5 w-3.5" /> Повторить по SRS ({dueOpeningCards.length})
             </button>
           )}
         </div>
@@ -399,8 +400,8 @@ export const OpeningsPage: React.FC<OpeningsPageProps> = ({
           {/* Header Mode Toggle */}
           <div className="flex flex-wrap items-center justify-between gap-2 px-1">
             <div className="min-w-0">
-              <div className="truncate text-sm font-bold">
-                {activeOp ? `${activeOp.ecoCode} · ${activeOp.name}` : 'Дебютный тренажёр'}
+              <div className="font-display truncate text-base font-semibold">
+                {activeOp ? `${activeOp.ecoCode} ${activeOp.name}` : 'Дебютный тренажёр'}
               </div>
               {activeBranch && (
                 <div className="truncate text-[11px] text-[var(--text-muted)]">{activeBranch.name}</div>
@@ -585,7 +586,7 @@ export const OpeningsPage: React.FC<OpeningsPageProps> = ({
               <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                 Ходы ветки
               </div>
-              <div className="font-chess flex flex-wrap gap-1 rounded-xl bg-[var(--bg-primary)]/60 p-2.5 text-xs">
+              <div className="font-chess flex flex-wrap gap-1 rounded-xl bg-[var(--bg-primary)] p-2.5 text-xs">
                 {activeBranch.movesSan.map((san, idx) => {
                   const revealed = viewMode === 'study' || idx < ply;
                   const active = idx === ply - 1;
@@ -596,9 +597,9 @@ export const OpeningsPage: React.FC<OpeningsPageProps> = ({
                       type="button"
                       disabled={viewMode === 'drill'}
                       onClick={() => setPly(idx + 1)}
-                      className={`rounded px-1.5 py-0.5 transition ${
+                      className={`cf-num rounded px-1.5 py-0.5 font-semibold transition-colors ${
                         active
-                          ? 'bg-[var(--accent-primary)] font-bold text-[#121212]'
+                          ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
                           : revealed
                             ? 'text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
                             : 'text-[var(--text-muted)]'
@@ -613,7 +614,7 @@ export const OpeningsPage: React.FC<OpeningsPageProps> = ({
 
             {/* Active move annotation if any */}
             {activeBranch.annotations?.[ply - 1] && (
-              <div className="rounded-xl border border-[var(--accent-azure)]/30 bg-[var(--accent-azure-soft)] p-3 text-xs leading-relaxed">
+              <div className="rounded-xl border border-[var(--accent-azure)] bg-[var(--accent-azure-soft)] p-3 text-xs leading-relaxed">
                 {activeBranch.annotations[ply - 1]}
               </div>
             )}

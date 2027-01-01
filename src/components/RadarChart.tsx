@@ -86,8 +86,9 @@ export const RadarChart: React.FC<RadarChartProps> = ({ dna, compareDna, size = 
       {compareDna && (
         <polygon
           points={toPoly(compareDna)}
-          fill="rgba(85, 157, 246, 0.16)"
-          stroke="#559df6"
+          fill="var(--accent-azure)"
+          fillOpacity={0.16}
+          stroke="var(--accent-azure)"
           strokeWidth="1.6"
           strokeDasharray="4 2"
         />
@@ -96,7 +97,8 @@ export const RadarChart: React.FC<RadarChartProps> = ({ dna, compareDna, size = 
       {/* Primary Style DNA polygon */}
       <polygon
         points={toPoly(dna)}
-        fill="rgba(223, 161, 62, 0.24)"
+        fill="var(--accent-primary)"
+        fillOpacity={0.22}
         stroke="var(--accent-primary)"
         strokeWidth="2.2"
         strokeLinejoin="round"

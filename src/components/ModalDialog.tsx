@@ -82,7 +82,7 @@ export const ModalDialog: React.FC<ModalDialogProps> = ({ open, title, onClose, 
           <form method="dialog">
             <button
               type="submit"
-              className="cf-btn cf-btn-ghost shrink-0 p-1.5"
+              className="cf-btn cf-btn-ghost flex h-11 w-11 shrink-0 items-center justify-center rounded-xl p-0 lg:h-9 lg:w-9"
               aria-label="Закрыть окно"
             >
               <X className="h-4 w-4" />

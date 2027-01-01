@@ -13,6 +13,7 @@ export type Square =
 export type NotationMode = 'figurine' | 'ru' | 'en';
 export type BoardThemeId = 'walnut' | 'slate' | 'emerald';
 export type ThemePreference = 'dark' | 'light' | 'system';
+export type UiPaletteId = 'obsidian' | 'arena' | 'pulse';
 
 export type NavSection =
   | 'dashboard'
@@ -155,6 +156,7 @@ export interface HangingPieceInfo {
 
 export interface UserPreferences {
   theme: ThemePreference;
+  uiPalette?: UiPaletteId;
   boardTheme: BoardThemeId;
   notation: NotationMode;
   targetElo: number;

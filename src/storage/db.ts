@@ -14,6 +14,7 @@ import type {
   PieceSymbol,
   Square,
   ThemePreference,
+  UiPaletteId,
   UserPreferences,
 } from '../types/chess';
 import type {
@@ -28,6 +29,7 @@ import type {
   TraitBullet,
 } from '../types/scouting';
 import type {
+  DailyActivityEntry,
   OpeningBranch,
   OpeningRepertoire,
   SrsCard,
@@ -38,7 +40,7 @@ import type {
 import { parseMultiPgn } from '../chess/pgnParser';
 import { sanitizeWoodpeckerSet } from '../training/woodpecker';
 
-export const APP_CACHE_NAME = 'chessforge-v1.1.4';
+export const APP_CACHE_NAME = 'chessforge-v1.2.0';
 export const MAX_BACKUP_FILE_BYTES = 25 * 1024 * 1024; // 25 MiB
 const MAX_BACKUP_GAMES = 5000;
 const MAX_BACKUP_OPPONENTS = 500;
@@ -84,6 +86,7 @@ export const db = new ChessForgeDB();
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
   theme: 'dark',
+  uiPalette: 'obsidian',
   boardTheme: 'walnut',
   notation: 'figurine',
   targetElo: 1400,
@@ -232,6 +235,7 @@ export const DEFAULT_TRAINING_PROFILE: TrainingProfile = {
   completedStudyIds: [],
   customPuzzles: [],
   customOpenings: [],
+  dailyActivity: {},
   updatedAt: Date.now(),
 };
 
@@ -362,6 +366,10 @@ function sanitizePreferences(raw: unknown): UserPreferences {
     raw.theme === 'light' || raw.theme === 'system' || raw.theme === 'dark'
       ? raw.theme
       : DEFAULT_PREFERENCES.theme;
+  const uiPalette: UiPaletteId =
+    raw.uiPalette === 'obsidian' || raw.uiPalette === 'arena' || raw.uiPalette === 'pulse'
+      ? raw.uiPalette
+      : 'obsidian';
   const boardTheme: BoardThemeId =
     raw.boardTheme === 'slate' || raw.boardTheme === 'emerald' || raw.boardTheme === 'walnut'
       ? raw.boardTheme
@@ -376,6 +384,7 @@ function sanitizePreferences(raw: unknown): UserPreferences {
 
   return {
     theme,
+    uiPalette,
     boardTheme,
     notation,
     targetElo: Math.round(clampNum(raw.targetElo, DEFAULT_PREFERENCES.targetElo, 800, 2600)),
@@ -586,6 +595,28 @@ function sanitizeTrainingProfile(raw: unknown): { profile: TrainingProfile; drop
     }
   }
 
+  const dailyActivity: Record<string, DailyActivityEntry> = {};
+  if (isPlainRecord(clean.dailyActivity)) {
+    const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+    let kept = 0;
+    for (const [dateKey, entry] of Object.entries(clean.dailyActivity)) {
+      if (kept >= 1500) break;
+      if (!DATE_KEY_RE.test(dateKey) || !isPlainRecord(entry)) {
+        droppedCount++;
+        continue;
+      }
+      dailyActivity[dateKey] = {
+        tactics: Math.floor(clampNum(entry.tactics, 0, 0, 100_000)),
+        openings: Math.floor(clampNum(entry.openings, 0, 0, 100_000)),
+        studies: Math.floor(clampNum(entry.studies, 0, 0, 100_000)),
+        lessons: Math.floor(clampNum(entry.lessons, 0, 0, 100_000)),
+        analyzed: Math.floor(clampNum(entry.analyzed, 0, 0, 100_000)),
+        xp: Math.floor(clampNum(entry.xp, 0, 0, 1_000_000)),
+      };
+      kept++;
+    }
+  }
+
   return {
     profile: {
       key: 'default',
@@ -602,6 +633,7 @@ function sanitizeTrainingProfile(raw: unknown): { profile: TrainingProfile; drop
       completedStudyIds: strArr(clean.completedStudyIds, 500),
       customPuzzles,
       customOpenings,
+      dailyActivity,
       updatedAt: clampNum(clean.updatedAt, Date.now(), 0, Number.MAX_SAFE_INTEGER),
     },
     droppedCount,

@@ -7,12 +7,12 @@ import {
   GraduationCap,
   Lightbulb,
   RotateCcw,
-  Sparkles,
   XCircle,
 } from 'lucide-react';
 import type { BoardArrow, PieceSymbol, Square, UserPreferences } from '../types/chess';
 import type { LessonItem, LessonTrack, TrainingProfile } from '../types/training';
 import { loadLessonsLibrary } from '../storage/contentLoader';
+import { recordDailyActivity } from '../training/dailyQuest';
 import { formatSan } from '../utils/notation';
 import { playChessSound } from '../utils/sound';
 import { InteractiveBoard } from '../components/InteractiveBoard';
@@ -86,11 +86,17 @@ export const LessonsPage: React.FC<LessonsPageProps> = ({
   }, [activeStep?.id, activeStep?.fen]);
 
   const markLessonCompleted = (id: string) => {
-    if (completedSet.has(id)) return;
-    onUpdateProfile({
-      ...trainingProfile,
-      completedLessonIds: [...trainingProfile.completedLessonIds, id],
-    });
+    const nextIds = completedSet.has(id)
+      ? trainingProfile.completedLessonIds
+      : [...trainingProfile.completedLessonIds, id];
+    const updated = recordDailyActivity(
+      {
+        ...trainingProfile,
+        completedLessonIds: nextIds,
+      },
+      'lessons'
+    );
+    onUpdateProfile(updated);
   };
 
   const handleStepMove = (from: Square, to: Square, promotion?: PieceSymbol) => {
@@ -150,7 +156,7 @@ export const LessonsPage: React.FC<LessonsPageProps> = ({
   const canAdvance = !activeStep?.quiz || quizState === 'passed';
 
   return (
-    <div className="mx-auto grid min-h-0 w-full max-w-[1520px] flex-1 grid-cols-1 items-start gap-4 p-3 sm:gap-5 sm:p-4 lg:grid-cols-[296px_minmax(0,1fr)_364px] lg:p-5">
+    <div className="mx-auto grid min-h-0 w-full max-w-[1520px] flex-1 grid-cols-1 items-start gap-4 px-2.5 py-2.5 sm:gap-5 sm:p-4 lg:grid-cols-[296px_minmax(0,1fr)_364px] lg:p-5">
       {/* LEFT: 4 Curriculum Tracks & 24 Lessons */}
       <aside className="cf-card order-3 flex max-h-[320px] min-w-0 flex-col overflow-hidden lg:order-1 lg:h-[676px] lg:max-h-none">
         <div className="space-y-3 border-b border-[var(--border-subtle)] p-3.5">
@@ -210,11 +216,11 @@ export const LessonsPage: React.FC<LessonsPageProps> = ({
                 }`}
               >
                 <span
-                  className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-mono text-[10px] font-bold ${
+                  className={`cf-num mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-mono text-[10px] font-bold ${
                     done
-                      ? 'bg-emerald-500/20 text-emerald-400'
+                      ? 'bg-[var(--accent-emerald-soft)] text-[var(--accent-emerald)]'
                       : active
-                        ? 'bg-[var(--accent-primary)] text-[#121212]'
+                        ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
                         : 'bg-[var(--bg-elevated)] text-[var(--text-muted)]'
                   }`}
                 >
@@ -237,7 +243,7 @@ export const LessonsPage: React.FC<LessonsPageProps> = ({
         <div className="w-full min-w-0 max-w-[min(100%,620px)] space-y-2.5">
           <div className="flex items-center justify-between gap-2 px-1">
             <div className="min-w-0">
-              <div className="truncate text-sm font-bold">
+              <div className="font-display truncate text-base font-semibold">
                 {activeLesson ? `${activeLesson.order}. ${activeLesson.title}` : 'Уроки'}
               </div>
               {activeStep && (
@@ -343,15 +349,15 @@ export const LessonsPage: React.FC<LessonsPageProps> = ({
             </div>
 
             <div className="space-y-2">
-              <h2 className="text-base font-bold leading-snug">{activeStep.title}</h2>
+              <h2 className="font-display text-lg font-semibold leading-snug">{activeStep.title}</h2>
               <p className="text-xs leading-relaxed text-[var(--text-secondary)]">{activeStep.text}</p>
             </div>
 
             {activeStep.quiz ? (
               <div className="space-y-3 border-t border-[var(--border-subtle)] pt-3">
                 <div className="cf-elevated space-y-1.5 p-3.5">
-                  <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-primary)]">
-                    <Sparkles className="h-3.5 w-3.5" /> Практическое задание
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--accent-primary)]">
+                    <GraduationCap className="h-3.5 w-3.5" /> Практическое задание
                   </div>
                   <p className="text-xs font-medium leading-relaxed text-[var(--text-primary)]">
                     {activeStep.quiz.prompt}

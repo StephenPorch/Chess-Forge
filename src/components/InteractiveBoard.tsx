@@ -391,7 +391,7 @@ export const InteractiveBoard: React.FC<InteractiveBoardProps> = ({
                 {/* Control net mini-counter (bottom-left to avoid top-left rank & bottom-right file coords) */}
                 {ctrl && ctrl.net !== 0 && (
                   <span
-                    className="pointer-events-none absolute bottom-0.5 left-0.5 z-10 rounded px-1 text-[9px] font-bold leading-tight"
+                    className="cf-num pointer-events-none absolute bottom-0.5 left-0.5 z-10 rounded px-1 font-mono text-[9px] font-bold leading-tight"
                     style={{
                       backgroundColor: ctrl.net > 0 ? 'rgba(20, 83, 45, 0.82)' : 'rgba(127, 29, 29, 0.82)',
                       color: '#fff',
@@ -478,7 +478,7 @@ export const InteractiveBoard: React.FC<InteractiveBoardProps> = ({
                 {/* Coordinates */}
                 {overlays.showCoordinates && visCol === 0 && (
                   <span
-                    className="pointer-events-none absolute left-1 top-0.5 z-10 text-[10px] font-bold leading-none opacity-80"
+                    className="cf-num pointer-events-none absolute left-1 top-0.5 z-10 font-mono text-[9px] font-bold leading-none opacity-80"
                     style={{ color: isLight ? 'var(--sq-dark)' : 'var(--sq-light)' }}
                   >
                     {RANKS[r]}
@@ -486,7 +486,7 @@ export const InteractiveBoard: React.FC<InteractiveBoardProps> = ({
                 )}
                 {overlays.showCoordinates && visRow === 7 && (
                   <span
-                    className="pointer-events-none absolute bottom-0.5 right-1 z-10 text-[10px] font-bold leading-none opacity-80"
+                    className="cf-num pointer-events-none absolute bottom-0.5 right-1 z-10 font-mono text-[9px] font-bold leading-none opacity-80"
                     style={{ color: isLight ? 'var(--sq-dark)' : 'var(--sq-light)' }}
                   >
                     {FILES[c]}

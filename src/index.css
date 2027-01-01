@@ -2,8 +2,12 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Color scheme reflection per Modern Web Guidance */
-:root {
+/* ============================================================================
+   ChessForge Design System — Obsidian Club × Pulse Arena
+   3 switchable palettes (obsidian | arena | pulse) with light-dark() support
+   ============================================================================ */
+:root,
+:root[data-palette='obsidian'] {
   color-scheme: light dark;
 
   &:has(> head > meta[name='color-scheme'][content='dark']) {
@@ -13,46 +17,104 @@
     color-scheme: light;
   }
 
-  --bg-primary: light-dark(#f4f1ea, #101318);
-  --bg-surface: light-dark(#ffffff, #171b22);
-  --bg-elevated: light-dark(#ece8de, #202631);
-  --bg-hover: light-dark(#e3ded1, #272e3b);
-  --border-subtle: light-dark(#d8d2c5, #2a3140);
-  --border-strong: light-dark(#beb6a6, #3b4558);
+  /* Obsidian Club (default) */
+  --bg-primary: light-dark(#f5f1e9, #11100e);
+  --bg-surface: light-dark(#fdfbf7, #1a1815);
+  --bg-elevated: light-dark(#ece6da, #24211c);
+  --bg-hover: light-dark(#e2dacb, #2d2923);
+  --border-subtle: light-dark(rgb(45 36 24 / 0.11), rgb(235 214 180 / 0.09));
+  --border-strong: light-dark(rgb(45 36 24 / 0.22), rgb(235 214 180 / 0.18));
 
-  --text-primary: light-dark(#191d24, #edf0f5);
-  --text-secondary: light-dark(#454d5c, #b5bece);
-  --text-muted: light-dark(#6b7280, #7d8799);
+  --text-primary: light-dark(#1b1814, #f5efe6);
+  --text-secondary: light-dark(#524a3e, #bdb3a3);
+  --text-muted: light-dark(#766d5f, #807668);
 
-  --accent-primary: light-dark(#b37314, #dfa13e);
-  --accent-primary-soft: light-dark(rgb(179 115 20 / 0.14), rgb(223 161 62 / 0.16));
-  --accent-emerald: light-dark(#1b8259, #36b984);
-  --accent-emerald-soft: light-dark(rgb(27 130 89 / 0.14), rgb(54 185 132 / 0.16));
-  --accent-crimson: light-dark(#c53636, #e55b5b);
-  --accent-crimson-soft: light-dark(rgb(197 54 54 / 0.14), rgb(229 91 91 / 0.18));
-  --accent-azure: light-dark(#2469c4, #559df6);
-  --accent-azure-soft: light-dark(rgb(36 105 196 / 0.14), rgb(85 157 246 / 0.16));
+  --accent-primary: light-dark(#b07418, #e0a74b);
+  --accent-primary-ink: light-dark(#fdfbf7, #171209);
+  --accent-primary-soft: light-dark(rgb(176 116 24 / 0.14), rgb(224 167 75 / 0.15));
+  --accent-streak: light-dark(#c96518, #f08a3c);
+  --accent-streak-soft: light-dark(rgb(201 101 24 / 0.14), rgb(240 138 60 / 0.15));
 
-  /* Default board palette (Walnut Studio) */
-  --sq-light: #e5d2b5;
-  --sq-dark: #a67c52;
-  --sq-last-light: #e6d87e;
-  --sq-last-dark: #b9a446;
-  --sq-select: rgb(223 161 62 / 0.55);
+  --font-display: 'Newsreader', Georgia, serif;
+  --dock-bg: light-dark(rgb(253 251 247 / 0.94), rgb(26 24 21 / 0.94));
+  --header-bg: light-dark(rgb(253 251 247 / 0.92), rgb(17 16 14 / 0.92));
+
+  /* Chess semantics (invariant across palettes, tuned for light/dark contrast) */
+  --accent-emerald: light-dark(#15803d, #34d399);
+  --accent-emerald-soft: light-dark(rgb(21 128 61 / 0.13), rgb(52 211 153 / 0.16));
+  --accent-azure: light-dark(#2563eb, #6cb0f5);
+  --accent-azure-soft: light-dark(rgb(37 99 235 / 0.13), rgb(108 176 245 / 0.16));
+  --accent-crimson: light-dark(#c53030, #e45d5d);
+  --accent-crimson-soft: light-dark(rgb(197 48 48 / 0.13), rgb(228 93 93 / 0.17));
+
+  /* Default board palette (Walnut Club) */
+  --sq-light: #e2cfb0;
+  --sq-dark: #9c7248;
+  --sq-last-light: #e9d97f;
+  --sq-last-dark: #b99f42;
+  --sq-select: rgb(224 167 75 / 0.55);
+
+  accent-color: var(--accent-primary);
 }
 
-[data-board-theme='slate'] {
-  --sq-light: #d7dfe8;
-  --sq-dark: #6b819b;
-  --sq-last-light: #d7e39c;
-  --sq-last-dark: #8ba866;
+:root[data-palette='arena'] {
+  --bg-primary: light-dark(#f2f4f2, #0f1114);
+  --bg-surface: light-dark(#ffffff, #171b20);
+  --bg-elevated: light-dark(#e7ece8, #20252d);
+  --bg-hover: light-dark(#dbe2dd, #282f3a);
+  --border-subtle: light-dark(rgb(20 25 22 / 0.1), rgb(255 255 255 / 0.07));
+  --border-strong: light-dark(rgb(20 25 22 / 0.2), rgb(255 255 255 / 0.15));
+
+  --text-primary: light-dark(#141916, #f3f5f8);
+  --text-secondary: light-dark(#445049, #a9b2c1);
+  --text-muted: light-dark(#64726a, #6e7787);
+
+  --accent-primary: light-dark(#15803d, #22c55e);
+  --accent-primary-ink: light-dark(#ffffff, #06180d);
+  --accent-primary-soft: light-dark(rgb(21 128 61 / 0.12), rgb(34 197 94 / 0.14));
+  --accent-streak: light-dark(#c27803, #f59e0b);
+  --accent-streak-soft: light-dark(rgb(194 120 3 / 0.14), rgb(245 158 11 / 0.15));
+
+  --font-display: 'Inter', system-ui, -apple-system, sans-serif;
+  --dock-bg: light-dark(rgb(255 255 255 / 0.94), rgb(23 27 32 / 0.94));
+  --header-bg: light-dark(rgb(255 255 255 / 0.92), rgb(15 17 20 / 0.92));
+}
+
+:root[data-palette='pulse'] {
+  --bg-primary: light-dark(#f1f5f9, #0b1016);
+  --bg-surface: light-dark(#ffffff, #131b24);
+  --bg-elevated: light-dark(#e2e8f0, #1c2734);
+  --bg-hover: light-dark(#d4dde9, #243243);
+  --border-subtle: light-dark(rgb(15 23 42 / 0.1), rgb(186 212 245 / 0.09));
+  --border-strong: light-dark(rgb(15 23 42 / 0.2), rgb(186 212 245 / 0.18));
+
+  --text-primary: light-dark(#0f172a, #f1f6fc);
+  --text-secondary: light-dark(#475569, #9db0c7);
+  --text-muted: light-dark(#64748b, #66788f);
+
+  --accent-primary: light-dark(#059669, #10b981);
+  --accent-primary-ink: light-dark(#ffffff, #041b13);
+  --accent-primary-soft: light-dark(rgb(5 150 105 / 0.13), rgb(16 185 129 / 0.16));
+  --accent-streak: light-dark(#d96014, #fb923c);
+  --accent-streak-soft: light-dark(rgb(217 96 20 / 0.14), rgb(251 146 60 / 0.16));
+
+  --font-display: 'Inter', system-ui, -apple-system, sans-serif;
+  --dock-bg: light-dark(rgb(255 255 255 / 0.94), rgb(19 27 36 / 0.94));
+  --header-bg: light-dark(rgb(255 255 255 / 0.92), rgb(11 16 22 / 0.92));
 }
 
 [data-board-theme='emerald'] {
-  --sq-light: #e8e9d5;
-  --sq-dark: #6f9468;
-  --sq-last-light: #e6e78a;
-  --sq-last-dark: #97b04f;
+  --sq-light: #e7e9d2;
+  --sq-dark: #739552;
+  --sq-last-light: #f2f17c;
+  --sq-last-dark: #b9ca43;
+}
+
+[data-board-theme='slate'] {
+  --sq-light: #d9e2ec;
+  --sq-dark: #5f7a97;
+  --sq-last-light: #d9e88c;
+  --sq-last-dark: #8ba85b;
 }
 
 @layer base {
@@ -86,10 +148,12 @@
   }
 }
 
-/* Scrollable containers stability: allow scroll chaining on mobile, isolate on desktop */
+/* Scrollable containers: thin styled scrollbar per Modern Web Guidance & deslop-ui */
 .cf-scroll {
   overflow-y: auto;
   scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
   overscroll-behavior: auto;
   -webkit-overflow-scrolling: touch;
 }
@@ -100,116 +164,395 @@
   }
 }
 
-.cf-scroll::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
-}
-.cf-scroll::-webkit-scrollbar-track {
-  background: transparent;
-}
-.cf-scroll::-webkit-scrollbar-thumb {
-  background: var(--border-strong);
-  border-radius: 999px;
+@supports not (scrollbar-color: auto) {
+  .cf-scroll {
+    scrollbar-width: auto;
+  }
+  .cf-scroll::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+  .cf-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .cf-scroll::-webkit-scrollbar-thumb {
+    background: var(--border-strong);
+    border-radius: 999px;
+  }
 }
 
-/* Native <dialog> best practices */
+/* Horizontal swipe rail & move strip (clean without chunky bars) */
+.cf-hscroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.cf-hscroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* Safe-area spacing below content so floating dock never overlaps controls on <1024px */
+.cf-dock-spacer {
+  padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 1024px) {
+  .cf-dock-spacer {
+    padding-bottom: 0;
+  }
+}
+
+/* Floating capsule bottom dock (Obsidian Club) */
+.cf-dock {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: max(10px, env(safe-area-inset-bottom, 0px));
+  z-index: 40;
+  background: var(--dock-bg);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border-strong);
+  border-radius: 22px;
+  padding: 6px;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.42);
+}
+
+.cf-dock-tab {
+  min-height: 48px;
+  min-width: 44px;
+  border-radius: 15px;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 5px 2px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.1;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.cf-dock-tab.active {
+  background: var(--accent-primary-soft);
+  color: var(--accent-primary);
+}
+
+/* ============================================================================
+   Native <dialog> Modal & BottomSheet (top-layer animation + scroll lock)
+   ============================================================================ */
 dialog.cf-dialog {
   margin: auto;
   padding: 0;
   border: 1px solid var(--border-strong);
-  border-radius: 16px;
+  border-radius: 18px;
   background: var(--bg-surface);
   color: var(--text-primary);
   max-inline-size: min(94dvw, 720px);
   max-block-size: 88dvh;
   box-shadow: 0 24px 72px rgb(0 0 0 / 0.55);
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-behavior: allow-discrete;
 }
 
-dialog.cf-dialog:modal {
+@media (prefers-reduced-motion: no-preference) {
+  dialog.cf-dialog {
+    transform: scale(0.96) translateY(8px);
+  }
+}
+
+dialog.cf-dialog[open] {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.cf-dialog[open] {
+    transform: scale(1) translateY(0);
+  }
+}
+
+@starting-style {
+  dialog.cf-dialog[open] {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @starting-style {
+    dialog.cf-dialog[open] {
+      transform: scale(0.96) translateY(8px);
+    }
+  }
+}
+
+dialog.cf-dialog:modal,
+dialog.cf-sheet:modal {
   overscroll-behavior: contain;
 }
 
-dialog.cf-dialog::backdrop {
-  background: rgb(5 7 12 / 0.72);
+dialog.cf-dialog::backdrop,
+dialog.cf-sheet::backdrop {
+  background: rgb(5 7 12 / 0);
   backdrop-filter: blur(4px);
   overflow: hidden;
   overscroll-behavior: contain;
+  transition-property: background-color, display, overlay;
+  transition-duration: 180ms;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
 }
 
-/* Surface utility helpers */
-.font-chess {
-  font-family: 'Inter', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', system-ui, sans-serif;
-  font-variant-numeric: tabular-nums;
+dialog.cf-dialog[open]::backdrop,
+dialog.cf-sheet[open]::backdrop {
+  background: rgb(5 7 12 / 0.66);
 }
 
-.cf-card {
+@starting-style {
+  dialog.cf-dialog[open]::backdrop,
+  dialog.cf-sheet[open]::backdrop {
+    background: rgb(5 7 12 / 0);
+  }
+}
+
+/* Mobile Bottom Sheet (<dialog>) */
+dialog.cf-sheet {
+  margin: auto auto 0 auto;
+  padding: 0;
+  width: 100%;
+  max-width: min(100dvw, 560px);
+  max-block-size: min(86dvh, 720px);
+  border: 0;
+  border-top: 1px solid var(--border-strong);
+  border-radius: 22px 22px 0 0;
   background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: 14px;
-}
-
-.cf-elevated {
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-subtle);
-  border-radius: 10px;
-}
-
-.cf-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
-  padding: 0.5rem 0.85rem;
-  border-radius: 9px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-elevated);
   color: var(--text-primary);
-  font-size: 0.84rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease, transform 80ms ease;
-  user-select: none;
+  box-shadow: 0 -16px 48px rgb(0 0 0 / 0.55);
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 190ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-behavior: allow-discrete;
 }
 
-.cf-btn:hover:not(:disabled) {
-  background: var(--bg-hover);
-  border-color: var(--border-strong);
+@media (prefers-reduced-motion: no-preference) {
+  dialog.cf-sheet {
+    transform: translateY(28px);
+  }
 }
 
-.cf-btn:active:not(:disabled) {
-  transform: translateY(1px);
+dialog.cf-sheet[open] {
+  opacity: 1;
 }
 
-.cf-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
+@media (prefers-reduced-motion: no-preference) {
+  dialog.cf-sheet[open] {
+    transform: translateY(0);
+  }
 }
 
-.cf-btn-primary {
-  background: var(--accent-primary);
-  border-color: transparent;
-  color: #121212;
-  font-weight: 600;
+@starting-style {
+  dialog.cf-sheet[open] {
+    opacity: 0;
+  }
 }
 
-.cf-btn-primary:hover:not(:disabled) {
-  filter: brightness(1.08);
-  background: var(--accent-primary);
-  border-color: transparent;
+@media (prefers-reduced-motion: no-preference) {
+  @starting-style {
+    dialog.cf-sheet[open] {
+      transform: translateY(28px);
+    }
+  }
 }
 
-.cf-btn-ghost {
-  background: transparent;
-  border-color: transparent;
+@media (prefers-reduced-motion: reduce) {
+  dialog.cf-dialog,
+  dialog.cf-sheet,
+  dialog.cf-dialog::backdrop,
+  dialog.cf-sheet::backdrop {
+    transition-duration: 80ms;
+  }
 }
 
-.cf-btn-ghost:hover:not(:disabled) {
-  background: var(--bg-elevated);
-  border-color: var(--border-subtle);
+/* ============================================================================
+   Typography, Surfaces & Tactile Controls
+   Wrapped in @layer components so Tailwind utility classes (px-*, py-*, gap-*)
+   cleanly override base spacing when needed on narrow viewports.
+   ============================================================================ */
+@layer components {
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-chess {
+    font-family: 'Inter', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cf-num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cf-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: 16px;
+  }
+
+  .cf-card-hero {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 18px;
+  }
+
+  .cf-elevated {
+    background: var(--bg-elevated);
+    border-radius: 12px;
+  }
+
+  .cf-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-height: 44px;
+    padding: 0.5rem 0.85rem;
+    border-radius: 12px;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    font-size: 0.84rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease, transform 90ms ease, filter 120ms ease;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  @media (min-width: 1024px) {
+    .cf-btn {
+      min-height: 36px;
+      padding: 0.45rem 0.85rem;
+      border-radius: 10px;
+    }
+  }
+
+  .cf-btn-compact {
+    min-height: 34px;
+    padding: 0.35rem 0.65rem;
+    border-radius: 9px;
+  }
+
+  .cf-btn-touch {
+    min-height: 44px;
+  }
+
+  .cf-btn:hover:not(:disabled) {
+    background: var(--bg-hover);
+    border-color: var(--border-strong);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .cf-btn:active:not(:disabled) {
+      transform: translateY(1px) scale(0.99);
+    }
+  }
+
+  .cf-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .cf-btn-primary {
+    background: var(--accent-primary);
+    border-color: transparent;
+    color: var(--accent-primary-ink);
+    font-weight: 700;
+    box-shadow: inset 0 -3px 0 rgb(0 0 0 / 0.26);
+  }
+
+  .cf-btn-primary:hover:not(:disabled) {
+    filter: brightness(1.06);
+    background: var(--accent-primary);
+    border-color: transparent;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .cf-btn-primary:active:not(:disabled) {
+      box-shadow: inset 0 -1px 0 rgb(0 0 0 / 0.26);
+      transform: translateY(2px);
+    }
+  }
+
+  .cf-btn-ghost {
+    background: transparent;
+    border-color: transparent;
+  }
+
+  .cf-btn-ghost:hover:not(:disabled) {
+    background: var(--bg-elevated);
+    border-color: var(--border-subtle);
+  }
+
+  .cf-chip-active {
+    background: var(--accent-primary-soft);
+    border-color: var(--accent-primary);
+    color: var(--accent-primary);
+  }
+
+  .cf-stat-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    min-height: 32px;
+    padding: 0 0.6rem;
+    border-radius: 999px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 12px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .cf-stat-chip-streak {
+    background: var(--accent-streak-soft);
+    border-color: transparent;
+    color: var(--accent-streak);
+  }
 }
 
-.cf-chip-active {
-  background: var(--accent-primary-soft);
-  border-color: var(--accent-primary);
-  color: var(--accent-primary);
+/* Combo pop animation in TacticsPage */
+@keyframes cfComboPop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.16);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cf-combo-pop {
+    animation: cfComboPop 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cf-combo-pop {
+    animation: none;
+  }
 }

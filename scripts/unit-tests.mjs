@@ -57,6 +57,14 @@ import {
 } from '../src/engine/llmCoach.ts';
 import { computeUserSkillSummary } from '../src/training/skillRadar.ts';
 import {
+  buildDailyQuestPlan,
+  computeDailyStreak,
+  getLocalDateKey,
+  getRankBySkillScore,
+  getWeekActivityChain,
+  recordDailyActivity,
+} from '../src/training/dailyQuest.ts';
+import {
   APP_CACHE_NAME,
   DEFAULT_PREFERENCES,
   DEFAULT_TRAINING_PROFILE,
@@ -71,6 +79,7 @@ import {
   normalizeExternalUsername,
 } from '../src/storage/externalImport.ts';
 import { evalToWinPercent, formatEval, formatSan } from '../src/utils/notation.ts';
+import { getUiPaletteMeta, isValidUiPalette, resolveThemeColor } from '../src/utils/theme.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -1847,4 +1856,140 @@ test('Chess.com import retries transient Cloudflare/mobile network failures and 
     globalThis.fetch = origFetch;
     clearExternalImportCache();
   }
+});
+
+test('uiPalette helpers and validateBackupSnapshot stay 100% backward-compatible with legacy & new backups', () => {
+  assert.equal(isValidUiPalette('obsidian'), true);
+  assert.equal(isValidUiPalette('arena'), true);
+  assert.equal(isValidUiPalette('pulse'), true);
+  assert.equal(isValidUiPalette('neon'), false);
+  assert.equal(getUiPaletteMeta('arena').pairedBoard, 'emerald');
+  assert.equal(getUiPaletteMeta('pulse').pairedBoard, 'slate');
+  assert.equal(resolveThemeColor('dark', 'obsidian'), '#11100E');
+  assert.equal(resolveThemeColor('light', 'pulse'), '#F1F5F9');
+
+  const validGame = createEmptyGame();
+
+  // 1. Legacy backup without uiPalette and dailyActivity must validate with zero skipped items
+  const legacyPrefs = {
+    theme: 'dark',
+    boardTheme: 'walnut',
+    notation: 'figurine',
+    targetElo: 1400,
+    engineDepth: 14,
+    engineMultiPv: 3,
+    overlays: { ...DEFAULT_PREFERENCES.overlays },
+  };
+  const legacyProfile = { ...DEFAULT_TRAINING_PROFILE };
+  delete legacyProfile.dailyActivity;
+
+  const legacySnap = validateBackupSnapshot({
+    version: 3,
+    games: [validGame],
+    prefs: legacyPrefs,
+    trainingProfile: legacyProfile,
+  });
+  assert.equal(legacySnap.skippedCount, 0);
+  assert.equal(legacySnap.prefs?.uiPalette, 'obsidian');
+  assert.deepEqual(legacySnap.trainingProfile?.dailyActivity, {});
+
+  // 2. Modern backup with uiPalette + dailyActivity round-trips cleanly and strips bad keys
+  const modernSnap = validateBackupSnapshot({
+    version: 3,
+    games: [validGame],
+    prefs: { ...legacyPrefs, uiPalette: 'pulse' },
+    trainingProfile: {
+      ...DEFAULT_TRAINING_PROFILE,
+      dailyActivity: {
+        '2026-12-30': { tactics: 5, openings: 2, studies: 1, lessons: 0, analyzed: 1, xp: 160 },
+        '2026-12-31': { tactics: -4, openings: 1.9, studies: NaN, lessons: 1, analyzed: 0, xp: 90 },
+        'bad-date': { tactics: 1, openings: 0, studies: 0, lessons: 0, analyzed: 0, xp: 10 },
+      },
+    },
+  });
+  assert.equal(modernSnap.prefs?.uiPalette, 'pulse');
+  assert.equal(modernSnap.skippedCount, 1); // only 'bad-date' dropped
+  assert.deepEqual(modernSnap.trainingProfile?.dailyActivity?.['2026-12-30'], {
+    tactics: 5,
+    openings: 2,
+    studies: 1,
+    lessons: 0,
+    analyzed: 1,
+    xp: 160,
+  });
+  assert.deepEqual(modernSnap.trainingProfile?.dailyActivity?.['2026-12-31'], {
+    tactics: 0,
+    openings: 1,
+    studies: 0,
+    lessons: 1,
+    analyzed: 0,
+    xp: 90,
+  });
+});
+
+test('dailyQuest computes local dates, XP awards, multi-day streaks, Mon..Sun chain, ranks, and 4-step Quest Path', () => {
+  // Wednesday, Dec 30, 2026
+  const wed = new Date(2026, 11, 30, 14, 0, 0);
+  const tue = new Date(2026, 11, 29, 18, 0, 0);
+  const mon = new Date(2026, 11, 28, 9, 0, 0);
+
+  assert.equal(getLocalDateKey(wed), '2026-12-30');
+
+  let profile = { ...DEFAULT_TRAINING_PROFILE, dailyActivity: {} };
+  profile = recordDailyActivity(profile, 'tactics', { count: 2, now: mon });
+  profile = recordDailyActivity(profile, 'openings', { now: tue });
+
+  // Streak is still alive on Wednesday before today's first action (Mon + Tue = 2)
+  assert.equal(computeDailyStreak(profile.dailyActivity, wed), 2);
+
+  // Add Wednesday activity: 5 tactics (+60 XP) + 1 study (+50 XP) -> streak becomes 3
+  profile = recordDailyActivity(profile, 'tactics', { count: 5, now: wed });
+  profile = recordDailyActivity(profile, 'studies', { now: wed });
+  assert.equal(computeDailyStreak(profile.dailyActivity, wed), 3);
+  assert.equal(profile.dailyActivity['2026-12-30'].tactics, 5);
+  assert.equal(profile.dailyActivity['2026-12-30'].studies, 1);
+  assert.equal(profile.dailyActivity['2026-12-30'].xp, 110);
+
+  // Monday..Sunday week chain
+  const chain = getWeekActivityChain(profile.dailyActivity, wed);
+  assert.equal(chain.length, 7);
+  assert.equal(chain[0].label, 'Пн');
+  assert.equal(chain[6].label, 'Вс');
+  assert.equal(chain[0].done, true);
+  assert.equal(chain[1].done, true);
+  assert.equal(chain[2].done, true);
+  assert.equal(chain[2].isToday, true);
+  assert.equal(chain[3].done, false);
+  assert.equal(chain[3].isFuture, true);
+
+  // Rank thresholds
+  assert.equal(getRankBySkillScore(20).shortTitle, 'Новичок');
+  assert.equal(getRankBySkillScore(42).shortTitle, 'Разрядник');
+  assert.equal(getRankBySkillScore(66).shortTitle, 'Кандидат');
+  assert.equal(getRankBySkillScore(80).shortTitle, 'Мастер');
+  assert.equal(getRankBySkillScore(95).shortTitle, 'Гроссмейстер');
+
+  // 4-step Quest Path reflects real progress: step 1 & step 3 done -> next is step 2 (openings)
+  const game = createEmptyGame();
+  const plan = buildDailyQuestPlan({
+    trainingProfile: profile,
+    srsCards: [],
+    woodpeckerSets: [],
+    games: [game],
+    now: wed,
+  });
+  assert.equal(plan.totalSteps, 4);
+  assert.equal(plan.completedSteps, 2);
+  assert.equal(plan.todayXp, 110);
+  assert.equal(plan.xpGoal, 200);
+  assert.equal(plan.steps[0].status, 'done');
+  assert.equal(plan.steps[1].status, 'current');
+  assert.equal(plan.steps[2].status, 'done');
+  assert.equal(plan.steps[3].status, 'upcoming');
+  assert.equal(plan.nextStep.stepNumber, 2);
+  assert.equal(plan.ctaLabel, 'Продолжить шаг 2');
+
+  // Gap of >1 day resets streak to 0
+  const sat = new Date(2027, 0, 2, 12, 0, 0);
+  assert.equal(computeDailyStreak(profile.dailyActivity, sat), 0);
 });

@@ -152,7 +152,7 @@ export const BoardEditorPage: React.FC<BoardEditorPageProps> = ({ onOpenInAnalyz
   };
 
   return (
-    <div className="mx-auto grid w-full max-w-5xl grid-cols-1 gap-4 p-3 sm:gap-5 sm:p-4 lg:grid-cols-[minmax(0,520px)_1fr]">
+    <div className="mx-auto grid w-full max-w-5xl grid-cols-1 gap-4 px-2.5 py-3 sm:gap-5 sm:p-4 lg:grid-cols-[minmax(0,520px)_1fr] lg:p-6">
       {/* Editor Board */}
       <div className="min-w-0 space-y-3">
         <div className="aspect-square w-full overflow-hidden rounded-xl border border-[var(--border-strong)] shadow-2xl select-none">
@@ -176,7 +176,7 @@ export const BoardEditorPage: React.FC<BoardEditorPageProps> = ({ onOpenInAnalyz
                     )}
                     {c === 0 && (
                       <span
-                        className="pointer-events-none absolute left-1 top-0.5 text-[10px] font-bold opacity-75"
+                        className="cf-num pointer-events-none absolute left-1 top-0.5 font-mono text-[9px] font-bold opacity-75"
                         style={{ color: isLight ? 'var(--sq-dark)' : 'var(--sq-light)' }}
                       >
                         {RANKS[r]}
@@ -184,7 +184,7 @@ export const BoardEditorPage: React.FC<BoardEditorPageProps> = ({ onOpenInAnalyz
                     )}
                     {r === 7 && (
                       <span
-                        className="pointer-events-none absolute bottom-0.5 right-1 text-[10px] font-bold opacity-75"
+                        className="cf-num pointer-events-none absolute bottom-0.5 right-1 font-mono text-[9px] font-bold opacity-75"
                         style={{ color: isLight ? 'var(--sq-dark)' : 'var(--sq-light)' }}
                       >
                         {FILES[c]}
@@ -232,9 +232,9 @@ export const BoardEditorPage: React.FC<BoardEditorPageProps> = ({ onOpenInAnalyz
       {/* Palette & Parameters */}
       <div className="cf-card flex flex-col gap-4 p-4">
         <div>
-          <h2 className="text-base font-semibold">Редактор позиции</h2>
-          <p className="text-xs text-[var(--text-muted)]">
-            Выберите фигуру и кликайте по клеткам доски. Повторный клик той же фигурой убирает её.
+          <h1 className="font-display text-xl font-semibold">Редактор позиции</h1>
+          <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+            Выберите фигуру и нажимайте на клетки доски. Повторное нажатие той же фигурой убирает её.
           </p>
         </div>
 
@@ -323,7 +323,7 @@ export const BoardEditorPage: React.FC<BoardEditorPageProps> = ({ onOpenInAnalyz
               value={fenInput}
               onChange={(e) => setFenInput(e.target.value)}
               placeholder="Вставить FEN для загрузки..."
-              className="min-w-0 flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-1.5 font-mono text-xs outline-none focus:border-[var(--accent-primary)]"
+              className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-1.5 font-mono text-xs outline-none focus:border-[var(--accent-primary)] lg:min-h-[36px]"
             />
             <button type="button" onClick={handleLoadFenInput} className="cf-btn shrink-0 text-xs">
               Применить

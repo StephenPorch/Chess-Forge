@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Bot, KeyRound, Loader2, Send, Sparkles } from 'lucide-react';
+import { Bot, KeyRound, Loader2, Send } from 'lucide-react';
 import {
   askLlmCoach,
   isLlmConfigured,
@@ -63,7 +63,7 @@ export const LlmCoachPanel: React.FC<LlmCoachPanelProps> = ({
 
   if (!ready) {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[var(--bg-elevated)] p-3 text-xs">
         <div className="flex min-w-0 items-center gap-2 text-[var(--text-secondary)]">
           <Bot className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
           <span>BYOK ИИ-тренер (Gemini / OpenAI) не подключён — работает 100% офлайн-комментатор.</span>
@@ -71,7 +71,7 @@ export const LlmCoachPanel: React.FC<LlmCoachPanelProps> = ({
         <button
           type="button"
           onClick={onOpenSettings}
-          className="cf-btn ml-auto shrink-0 whitespace-nowrap px-2.5 py-1 text-[11px]"
+          className="cf-btn cf-btn-compact ml-auto shrink-0 whitespace-nowrap text-xs"
         >
           <KeyRound className="h-3.5 w-3.5" /> Подключить ключ
         </button>
@@ -80,13 +80,13 @@ export const LlmCoachPanel: React.FC<LlmCoachPanelProps> = ({
   }
 
   return (
-    <div className="space-y-2.5 rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--bg-elevated)] p-3 text-xs">
-      <div className="flex items-center justify-between">
+    <div className="space-y-2.5 rounded-xl bg-[var(--bg-elevated)] p-3 text-xs">
+      <div className="flex items-center justify-between gap-2">
         <span className="flex items-center gap-1.5 font-semibold text-[var(--accent-primary)]">
-          <Sparkles className="h-3.5 w-3.5" /> {title}
+          <Bot className="h-3.5 w-3.5" /> {title}
         </span>
-        <span className="font-mono text-[10px] text-[var(--text-muted)]">
-          {cfg.provider} · {cfg.model}
+        <span className="truncate font-mono text-[10px] text-[var(--text-muted)]">
+          {cfg.provider} / {cfg.model}
         </span>
       </div>
 
@@ -100,7 +100,7 @@ export const LlmCoachPanel: React.FC<LlmCoachPanelProps> = ({
               setQuestion(qp);
               runQuery(qp);
             }}
-            className="cf-btn px-2 py-1 text-[11px]"
+            className="cf-btn cf-btn-compact text-[11px]"
           >
             {qp}
           </button>
@@ -119,21 +119,26 @@ export const LlmCoachPanel: React.FC<LlmCoachPanelProps> = ({
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           placeholder="Спросите про ход, план или слабость соперника..."
-          className="min-w-0 flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-1.5 text-xs outline-none focus:border-[var(--accent-primary)]"
+          className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-1.5 text-xs outline-none focus:border-[var(--accent-primary)] lg:min-h-[36px]"
         />
-        <button type="submit" disabled={busy || !question.trim()} className="cf-btn cf-btn-primary px-2.5 py-1.5">
+        <button
+          type="submit"
+          disabled={busy || !question.trim()}
+          className="cf-btn cf-btn-primary shrink-0 px-3"
+          aria-label="Отправить вопрос"
+        >
           {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
         </button>
       </form>
 
       {error && (
-        <div className="rounded-lg border border-red-500/35 bg-red-500/10 p-2 text-[11px] text-red-300">
+        <div className="rounded-xl bg-[var(--accent-crimson-soft)] p-2.5 text-[11px] text-[var(--accent-crimson)]">
           {error}
         </div>
       )}
 
       {answer && (
-        <div className="max-h-48 overflow-y-auto whitespace-pre-wrap rounded-lg bg-[var(--bg-surface)] p-2.5 text-xs leading-relaxed text-[var(--text-primary)]">
+        <div className="cf-scroll max-h-48 whitespace-pre-wrap rounded-xl bg-[var(--bg-surface)] p-2.5 text-xs leading-relaxed text-[var(--text-primary)]">
           {answer}
         </div>
       )}

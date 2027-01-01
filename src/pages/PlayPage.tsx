@@ -12,7 +12,6 @@ import {
   Play,
   RotateCcw,
   ShieldCheck,
-  Sparkles,
   Swords,
   Undo2,
 } from 'lucide-react';
@@ -42,6 +41,7 @@ interface PlayPageProps {
   initialFen?: string | null;
   initialUserColor?: Color | null;
   onSaveAndAnalyzeGame: (game: GameRecord) => void;
+  onRecordSparringXp?: () => void;
   onGoScouting: () => void;
 }
 
@@ -97,6 +97,7 @@ export const PlayPage: React.FC<PlayPageProps> = ({
   initialFen,
   initialUserColor,
   onSaveAndAnalyzeGame,
+  onRecordSparringXp,
   onGoScouting,
 }) => {
   const [legends, setLegends] = useState<OpponentProfile[]>([]);
@@ -127,6 +128,13 @@ export const PlayPage: React.FC<PlayPageProps> = ({
 
   const botAbortRef = useRef<AbortController | null>(null);
   const hintAbortRef = useRef<AbortController | null>(null);
+  const sparringXpRecordedRef = useRef<boolean>(false);
+
+  const awardSparringXpIfEligible = (pliesPlayed: number) => {
+    if (sparringXpRecordedRef.current || pliesPlayed < 6) return;
+    sparringXpRecordedRef.current = true;
+    onRecordSparringXp?.();
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -198,6 +206,7 @@ export const PlayPage: React.FC<PlayPageProps> = ({
     setWhiteSec(matchTc.initialSec);
     setBlackSec(matchTc.initialSec);
     setGameActive(true);
+    sparringXpRecordedRef.current = false;
     setMatchNonce((n) => n + 1);
     if (overrideProfile) setSelectedProfileId(overrideProfile.id);
   };
@@ -249,6 +258,7 @@ export const PlayPage: React.FC<PlayPageProps> = ({
       setResultBanner({ result: '1/2-1/2', reason: 'Ничья (правило 50 ходов)' });
     }
     setGameActive(false);
+    awardSparringXpIfEligible(history.length + 1);
     return true;
   };
 
@@ -526,9 +536,9 @@ export const PlayPage: React.FC<PlayPageProps> = ({
         </div>
         {activeTc.initialSec > 0 && (
           <span
-            className={`flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 font-mono text-xs font-bold ${
+            className={`cf-num flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 font-mono text-xs font-bold ${
               turnNow
-                ? 'bg-[var(--accent-primary)] text-[#121212]'
+                ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
                 : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
             }`}
           >
@@ -541,9 +551,9 @@ export const PlayPage: React.FC<PlayPageProps> = ({
   };
 
   return (
-    <div className="mx-auto grid min-h-0 w-full max-w-[1520px] flex-1 grid-cols-1 items-start gap-4 p-3 sm:gap-5 sm:p-4 lg:grid-cols-[296px_minmax(0,1fr)_356px] lg:p-5">
-      {/* LEFT: Match Setup & Opponent Style Card */}
-      <aside className="cf-card flex min-w-0 flex-col gap-3.5 p-4 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto">
+    <div className="mx-auto grid min-h-0 w-full max-w-[1520px] flex-1 grid-cols-1 items-start gap-4 px-2.5 py-2.5 sm:gap-5 sm:p-4 lg:grid-cols-[296px_minmax(0,1fr)_356px] lg:p-5">
+      {/* LEFT: Match Setup & Opponent Style Card (below board on mobile) */}
+      <aside className="cf-card order-3 flex min-w-0 flex-col gap-3.5 p-4 lg:order-1 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold">Настройка спарринга</h2>
           <button type="button" onClick={onGoScouting} className="cf-btn cf-btn-ghost px-2 py-1 text-[11px]">
@@ -740,12 +750,12 @@ export const PlayPage: React.FC<PlayPageProps> = ({
         )}
       </aside>
 
-      {/* CENTER: Live Board Workspace */}
-      <section className="flex min-w-0 flex-col items-center justify-start">
+      {/* CENTER: Live Board Workspace (first on mobile) */}
+      <section className="order-1 flex min-w-0 flex-col items-center justify-start lg:order-2">
         <div className="w-full min-w-0 max-w-[min(100%,636px)] space-y-2.5">
-          <div className={coachEnabled ? 'pl-9' : ''}>{renderPlayerStrip(topSide)}</div>
+          <div className={coachEnabled ? 'pl-6 lg:pl-9' : ''}>{renderPlayerStrip(topSide)}</div>
 
-          <div className="flex items-stretch gap-2">
+          <div className="flex items-stretch gap-1.5 lg:gap-2">
             {coachEnabled && (
               <EvalBar
                 evalCp={liveEval.cp}
@@ -791,10 +801,10 @@ export const PlayPage: React.FC<PlayPageProps> = ({
             </div>
           </div>
 
-          <div className={coachEnabled ? 'pl-9' : ''}>{renderPlayerStrip(bottomSide)}</div>
+          <div className={coachEnabled ? 'pl-6 lg:pl-9' : ''}>{renderPlayerStrip(bottomSide)}</div>
 
           {/* Match Action Controls — single balanced row on desktop, clean wrap on mobile */}
-          <div className={`${coachEnabled ? 'sm:pl-9' : ''} flex flex-wrap items-center justify-between gap-2`}>
+          <div className={`${coachEnabled ? 'pl-6 lg:pl-9' : ''} flex flex-wrap items-center justify-between gap-2`}>
             <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
@@ -834,8 +844,9 @@ export const PlayPage: React.FC<PlayPageProps> = ({
                       reason: 'Партия завершена (сдача)',
                     });
                     setGameActive(false);
+                    awardSparringXpIfEligible(history.length);
                   }}
-                  className="cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs text-red-400"
+                  className="cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs text-[var(--text-secondary)]"
                 >
                   <Flag className="h-3.5 w-3.5" /> Сдаться
                 </button>
@@ -855,11 +866,11 @@ export const PlayPage: React.FC<PlayPageProps> = ({
       </section>
 
       {/* RIGHT: Coach-at-Shoulder Feed & Move List */}
-      <aside className="cf-card flex min-w-0 flex-col overflow-hidden lg:h-[676px]">
+      <aside className="cf-card order-2 flex min-w-0 flex-col overflow-hidden lg:order-3 lg:h-[676px]">
         {/* Status / Result Banner */}
         <div className="border-b border-[var(--border-subtle)] p-3.5">
           {resultBanner ? (
-            <div className="space-y-2.5 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary-soft)] p-3">
+            <div className="space-y-2.5 rounded-xl border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] p-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-[var(--accent-primary)]">
                   {resultBanner.reason}
@@ -891,9 +902,9 @@ export const PlayPage: React.FC<PlayPageProps> = ({
 
         {/* Coach-at-Shoulder Explanation Panel */}
         {coachEnabled && (
-          <div className="space-y-2 border-b border-[var(--border-subtle)] bg-[var(--bg-primary)]/45 p-3.5">
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-primary)]">
-              <Sparkles className="h-3.5 w-3.5" /> Коуч у плеча
+          <div className="space-y-2 border-b border-[var(--border-subtle)] bg-[var(--bg-primary)] p-3.5">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--accent-primary)]">
+              <Brain className="h-3.5 w-3.5" /> Коуч у плеча
             </div>
             {lastBotEntry?.decision ? (
               <div className="space-y-2">
@@ -937,7 +948,7 @@ export const PlayPage: React.FC<PlayPageProps> = ({
               {moveRows.map((row, rowIdx) => (
                 <div
                   key={`${row.moveNumber}-${rowIdx}`}
-                  className="grid grid-cols-[34px_1fr_1fr] items-center rounded-lg px-2 py-1 odd:bg-[var(--bg-elevated)]/45"
+                  className="grid grid-cols-[34px_1fr_1fr] items-center rounded-lg px-2 py-1 odd:bg-[var(--bg-elevated)]"
                 >
                   <span className="font-mono text-[11px] text-[var(--text-muted)]">
                     {row.moveNumber}.

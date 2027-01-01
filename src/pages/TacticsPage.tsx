@@ -12,6 +12,7 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
+  SlidersHorizontal,
   Trash2,
   Trophy,
   XCircle,
@@ -26,6 +27,7 @@ import {
 } from '../types/training';
 import { createEmptyGame } from '../chess/pgnParser';
 import { loadPuzzlesLibrary } from '../storage/contentLoader';
+import { recordDailyActivity, XP_REWARDS } from '../training/dailyQuest';
 import { pickAdaptivePuzzle, updatePuzzleRating } from '../training/rating';
 import { createSrsCard, formatIntervalRu, getDueCards, reviewSrsCard } from '../training/srs';
 import {
@@ -35,6 +37,7 @@ import {
   startNextWoodpeckerCycle,
 } from '../training/woodpecker';
 import { playChessSound } from '../utils/sound';
+import { BottomSheet } from '../components/BottomSheet';
 import { InteractiveBoard } from '../components/InteractiveBoard';
 import { ModalDialog } from '../components/ModalDialog';
 
@@ -52,6 +55,8 @@ interface TacticsPageProps {
 
 type TacticsMode = 'adaptive' | 'mistakes' | 'woodpecker';
 
+const SESSION_ROUND_SIZE = 10;
+
 export const TacticsPage: React.FC<TacticsPageProps> = ({
   prefs,
   trainingProfile,
@@ -68,6 +73,11 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
   const [mode, setMode] = useState<TacticsMode>('adaptive');
   const [themeFilter, setThemeFilter] = useState<string>('all');
   const [activeWpId, setActiveWpId] = useState<string | null>(null);
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+
+  // Session progress & combo pop trigger
+  const [sessionDone, setSessionDone] = useState(0);
+  const [comboPopKey, setComboPopKey] = useState(0);
 
   // Create Woodpecker Modal
   const [wpModalOpen, setWpModalOpen] = useState(false);
@@ -80,7 +90,7 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
   const [currentPuzzle, setCurrentPuzzle] = useState<TacticPuzzle | null>(null);
   const [fen, setFen] = useState('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
   const [orientation, setOrientation] = useState<Color>('w');
-  const [moveIndex, setMoveIndex] = useState(0); // index in currentPuzzle.moves expected next
+  const [moveIndex, setMoveIndex] = useState(0);
   const [lastMove, setLastMove] = useState<{ from: Square; to: Square } | undefined>(undefined);
   const [status, setStatus] = useState<'setup' | 'solving' | 'wrong' | 'solved' | 'revealed'>('solving');
   const [hadMistake, setHadMistake] = useState(false);
@@ -156,7 +166,6 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
       setFen(p.fen);
       setLastMove(undefined);
       setStatus('setup');
-      // Solver plays opposite side of setup move
       const solverSide: Color = c.turn() === 'w' ? 'b' : 'w';
       setOrientation(solverSide);
       setMoveIndex(1);
@@ -190,7 +199,6 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
     }
   };
 
-  // Pick initial puzzle when library loads or mode/filter changes
   const pickNext = (overrideMode?: TacticsMode, overrideTheme?: string, excludeId?: string) => {
     const m = overrideMode ?? mode;
     const th = overrideTheme ?? themeFilter;
@@ -233,7 +241,12 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
     outcomeRecordedRef.current = true;
     const elapsedSec = (Date.now() - puzzleStartRef.current) / 1000;
 
-    // 1. Update adaptive rating (only once per puzzle in adaptive mode)
+    if (solvedClean) {
+      setSessionDone((n) => (n + 1) % (SESSION_ROUND_SIZE + 1) || SESSION_ROUND_SIZE);
+      setComboPopKey((k) => k + 1);
+    }
+
+    // 1. Update profile + honest dailyActivity XP
     if (mode === 'adaptive') {
       const upd = updatePuzzleRating(
         trainingProfile.puzzleRating,
@@ -245,7 +258,7 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
       const solvedSet = new Set(trainingProfile.solvedPuzzleIds);
       if (solvedClean) solvedSet.add(currentPuzzle.id);
       const nextStreak = solvedClean ? trainingProfile.streak + 1 : 0;
-      onUpdateProfile({
+      let nextProfile: TrainingProfile = {
         ...trainingProfile,
         puzzleRating: upd.newRating,
         puzzleRd: upd.newRd,
@@ -254,7 +267,23 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
         streak: nextStreak,
         bestStreak: Math.max(trainingProfile.bestStreak, nextStreak),
         solvedPuzzleIds: [...solvedSet],
-      });
+      };
+      if (solvedClean) {
+        nextProfile = recordDailyActivity(nextProfile, 'tactics');
+      }
+      onUpdateProfile(nextProfile);
+    } else if (solvedClean) {
+      const nextStreak = trainingProfile.streak + 1;
+      const nextProfile = recordDailyActivity(
+        {
+          ...trainingProfile,
+          solvedCount: trainingProfile.solvedCount + 1,
+          streak: nextStreak,
+          bestStreak: Math.max(trainingProfile.bestStreak, nextStreak),
+        },
+        'tactics'
+      );
+      onUpdateProfile(nextProfile);
     }
 
     // 2. SRS Mistake Queue maintenance
@@ -310,7 +339,6 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
         playChessSound('success', prefs.overlays.soundEnabled);
         finishPuzzleOutcome(!hadMistake);
       } else {
-        // Opponent automatic reply
         playChessSound(mv.captured ? 'capture' : 'move', prefs.overlays.soundEnabled);
         setStatus('setup');
         const replyUci = currentPuzzle.moves[nextIdx];
@@ -337,12 +365,10 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
         }, 300);
       }
     } else {
-      // Wrong move
       playChessSound('blunder', prefs.overlays.soundEnabled);
       setStatus('wrong');
       if (!hadMistake) {
         setHadMistake(true);
-        // Record failure immediately for adaptive rating / SRS mistake queue
         finishPuzzleOutcome(false);
       }
     }
@@ -409,18 +435,77 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
     activeWpSet &&
     activeWpSet.currentPuzzleIndex >= activeWpSet.puzzleIds.length;
 
+  // Progress bar value: Woodpecker cycle or 10-puzzle session
+  const progressInfo = useMemo(() => {
+    if (mode === 'woodpecker' && activeWpSet && activeWpSet.puzzleIds.length > 0) {
+      const done = Math.min(activeWpSet.currentPuzzleIndex, activeWpSet.puzzleIds.length);
+      const total = activeWpSet.puzzleIds.length;
+      return { done, total, pct: Math.round((done / total) * 100) };
+    }
+    const done = sessionDone;
+    return { done, total: SESSION_ROUND_SIZE, pct: Math.round((done / SESSION_ROUND_SIZE) * 100) };
+  }, [mode, activeWpSet, sessionDone]);
+
+  // Live feedback banner content (directly below board for mobile one-screen UX)
+  const feedbackBanner = (() => {
+    if (status === 'solved') {
+      return {
+        tone: 'solved' as const,
+        title: hadMistake ? 'Решено со второй попытки' : 'Идеально! Задача решена чисто',
+        sub: hadMistake
+          ? 'Переходите к следующей позиции'
+          : `Комбо ×${trainingProfile.streak} (+${XP_REWARDS.tactics} XP к цели дня)`,
+      };
+    }
+    if (status === 'wrong') {
+      return {
+        tone: 'wrong' as const,
+        title: 'Неточный ход',
+        sub: 'Задача добавлена в SRS. Попробуйте снова или возьмите подсказку',
+      };
+    }
+    if (status === 'revealed') {
+      return {
+        tone: 'hint' as const,
+        title: 'Решение показано на доске',
+        sub: 'Выполните выделенный ход, чтобы закрепить тактический мотив',
+      };
+    }
+    return {
+      tone: 'idle' as const,
+      title: currentPuzzle
+        ? `Ход ${orientation === 'w' ? 'белых' : 'чёрных'} — найдите лучший ход`
+        : loading
+          ? 'Загрузка базы задач...'
+          : 'Выберите режим или создайте сет',
+      sub:
+        hintShown
+          ? 'Стрелка указывает сильнейший ход позиции'
+          : 'Проверьте форсированные ходы: шахи, взятия и угрозы',
+    };
+  })();
+
+  const bannerClasses =
+    feedbackBanner.tone === 'solved'
+      ? 'border-[var(--accent-emerald)] bg-[var(--accent-emerald-soft)]'
+      : feedbackBanner.tone === 'wrong'
+        ? 'border-[var(--accent-crimson)] bg-[var(--accent-crimson-soft)]'
+        : feedbackBanner.tone === 'hint'
+          ? 'border-[var(--accent-primary)] bg-[var(--accent-primary-soft)]'
+          : 'border-[var(--border-subtle)] bg-[var(--bg-surface)]';
+
   return (
-    <div className="mx-auto grid min-h-0 w-full max-w-[1520px] flex-1 grid-cols-1 items-start gap-4 p-3 sm:gap-5 sm:p-4 lg:grid-cols-[296px_minmax(0,1fr)_356px] lg:p-5">
-      {/* LEFT: Modes, Theme Filters & Woodpecker Sets */}
-      <aside className="cf-card order-3 flex min-w-0 flex-col gap-4 p-4 lg:order-1 lg:h-[676px] lg:overflow-y-auto">
+    <div className="mx-auto grid min-h-0 w-full max-w-[1520px] flex-1 grid-cols-1 items-start gap-4 px-2.5 py-2 sm:p-4 lg:grid-cols-[296px_minmax(0,1fr)_356px] lg:gap-5 lg:p-5">
+      {/* LEFT (Desktop sidebar, below fold on mobile): Modes, Theme Filters & Woodpecker Sets */}
+      <aside className="cf-card order-3 flex min-w-0 flex-col gap-4 p-4 lg:order-1 lg:h-[690px] lg:overflow-y-auto">
         <div>
-          <h2 className="text-sm font-semibold">Тактический тренажёр</h2>
-          <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-            {allPuzzles.length.toLocaleString('ru-RU')} проверенных задач CC0 + ваши зевки
+          <h2 className="font-display text-base font-semibold">Тактический тренажёр</h2>
+          <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+            {allPuzzles.length.toLocaleString('ru-RU')} задач CC0 и ваши зевки
           </p>
         </div>
 
-        {/* 3 Mode Switch */}
+        {/* Desktop 3 Mode Switch */}
         <div className="grid grid-cols-3 gap-1 rounded-xl bg-[var(--bg-elevated)] p-1">
           {(
             [
@@ -450,17 +535,21 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
         {mode === 'adaptive' && (
           <div className="space-y-3">
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
+              <label
+                htmlFor="cf-tactics-theme"
+                className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
+              >
                 Тактический мотив
               </label>
               <select
+                id="cf-tactics-theme"
                 value={themeFilter}
                 onChange={(e) => {
                   const nextTh = e.target.value;
                   setThemeFilter(nextTh);
                   pickNext('adaptive', nextTh);
                 }}
-                className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-2 text-xs"
+                className="min-h-[42px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-2 text-xs lg:min-h-[36px]"
               >
                 <option value="all">Все мотивы ({allPuzzles.length})</option>
                 {trainingProfile.customPuzzles.length > 0 && (
@@ -478,22 +567,23 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
 
             <div className="cf-elevated space-y-2 p-3 text-xs">
               <div className="flex items-center justify-between">
-                <span className="text-[var(--text-muted)]">Ваш тактический рейтинг</span>
-                <span className="font-mono text-base font-bold text-[var(--accent-primary)]">
+                <span className="text-[var(--text-muted)]">Ваш рейтинг</span>
+                <span className="cf-num font-mono text-base font-bold text-[var(--accent-primary)]">
                   {trainingProfile.puzzleRating}
                 </span>
               </div>
               <div className="flex items-center justify-between text-[11px]">
                 <span className="text-[var(--text-muted)]">Решено / Ошибок</span>
-                <span className="font-mono">
-                  <span className="text-emerald-400">{trainingProfile.solvedCount}</span> /{' '}
-                  <span className="text-red-400">{trainingProfile.failedCount}</span>
+                <span className="cf-num font-mono">
+                  <span className="text-[var(--accent-emerald)]">{trainingProfile.solvedCount}</span> /{' '}
+                  <span className="text-[var(--accent-crimson)]">{trainingProfile.failedCount}</span>
                 </span>
               </div>
               <div className="flex items-center justify-between text-[11px]">
-                <span className="text-[var(--text-muted)]">Серия (лучшая)</span>
-                <span className="font-mono text-amber-300">
-                  🔥 {trainingProfile.streak} ({trainingProfile.bestStreak})
+                <span className="text-[var(--text-muted)]">Комбо (рекорд)</span>
+                <span className="cf-num inline-flex items-center gap-1 font-mono font-bold text-[var(--accent-streak)]">
+                  <Flame className="h-3.5 w-3.5 fill-current" />
+                  {trainingProfile.streak} ({trainingProfile.bestStreak})
                 </span>
               </div>
             </div>
@@ -503,12 +593,12 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
         {mode === 'mistakes' && (
           <div className="space-y-3">
             <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-              Каждая задача, в которой вы допустили промах, автоматически попадает в очередь интервального повторения (SM-2).
+              Задачи с промахами автоматически попадают в очередь интервального повторения SM-2.
             </p>
             <div className="cf-scroll max-h-80 space-y-1.5">
               {dueMistakes.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-[var(--border-subtle)] p-4 text-center text-xs text-[var(--text-muted)]">
-                  На сегодня просроченных ошибок нет — отличная работа!
+                <div className="rounded-xl bg-[var(--bg-elevated)] p-4 text-center text-xs text-[var(--text-muted)]">
+                  На сегодня просроченных ошибок нет.
                 </div>
               ) : (
                 dueMistakes.map((card) => (
@@ -516,19 +606,19 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
                     key={card.id}
                     type="button"
                     onClick={() => loadPuzzle(puzzleById.get(card.refId) ?? null)}
-                    className={`flex w-full items-center justify-between rounded-lg border px-2.5 py-2 text-left text-xs transition ${
+                    className={`flex min-h-[46px] w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs transition ${
                       currentPuzzle?.id === card.refId
-                        ? 'border-[var(--accent-primary)] bg-[var(--accent-primary-soft)]'
-                        : 'border-transparent bg-[var(--bg-elevated)] hover:border-[var(--border-strong)]'
+                        ? 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary)] ring-1 ring-inset ring-[var(--accent-primary)]'
+                        : 'bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)]'
                     }`}
                   >
                     <div className="min-w-0">
                       <div className="truncate font-semibold">{card.title}</div>
-                      <div className="truncate text-[10px] text-[var(--text-muted)]">
-                        {card.subtitle} · промахов: {card.lapses}
+                      <div className="truncate text-[10.5px] text-[var(--text-muted)]">
+                        {card.subtitle} (промахов: {card.lapses})
                       </div>
                     </div>
-                    <span className="ml-2 shrink-0 font-mono text-[10px] text-amber-400">
+                    <span className="cf-num ml-2 shrink-0 font-mono text-[10.5px] text-[var(--accent-streak)]">
                       {formatIntervalRu(card.intervalDays)}
                     </span>
                   </button>
@@ -541,12 +631,12 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
         {mode === 'woodpecker' && (
           <div className="space-y-3">
             <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-              <strong>Метод Дятла:</strong> решайте один и тот же сет задача за задачей в нескольких циклах, ускоряясь и доводя точность до 95%+.
+              <strong>Метод Дятла:</strong> повторяйте один сет в циклах, сокращая время и доводя точность до 95%+.
             </p>
             <button
               type="button"
               onClick={() => setWpModalOpen(true)}
-              className="cf-btn cf-btn-primary w-full py-2 text-xs"
+              className="cf-btn w-full text-xs"
             >
               <Plus className="h-3.5 w-3.5" /> Создать сет Дятла
             </button>
@@ -558,10 +648,10 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
                 return (
                   <div
                     key={ws.id}
-                    className={`group flex items-center justify-between gap-1 rounded-xl border transition ${
+                    className={`group flex items-center justify-between gap-1 rounded-xl transition ${
                       active
-                        ? 'border-[var(--accent-primary)] bg-[var(--accent-primary-soft)]'
-                        : 'border-transparent bg-[var(--bg-elevated)] hover:border-[var(--border-strong)]'
+                        ? 'bg-[var(--accent-primary-soft)] ring-1 ring-inset ring-[var(--accent-primary)]'
+                        : 'bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)]'
                     }`}
                   >
                     <button
@@ -571,17 +661,17 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
                         const pid = ws.puzzleIds[ws.currentPuzzleIndex];
                         loadPuzzle(pid ? puzzleById.get(pid) ?? null : null);
                       }}
-                      className="min-w-0 flex-1 p-2.5 text-left"
+                      className="min-h-[46px] min-w-0 flex-1 px-3 py-2 text-left"
                     >
                       <div className="truncate text-xs font-semibold">{ws.name}</div>
-                      <div className="font-mono text-[10px] text-[var(--text-muted)]">
-                        Цикл {curCycle?.cycleNum ?? 1} · {Math.min(ws.currentPuzzleIndex, ws.puzzleIds.length)}/{ws.puzzleIds.length}
+                      <div className="cf-num font-mono text-[10.5px] text-[var(--text-muted)]">
+                        Цикл {curCycle?.cycleNum ?? 1} ({Math.min(ws.currentPuzzleIndex, ws.puzzleIds.length)}/{ws.puzzleIds.length})
                       </div>
                     </button>
                     <button
                       type="button"
                       onClick={() => onDeleteWoodpecker(ws.id)}
-                      className="mr-1.5 rounded p-1 text-[var(--text-muted)] opacity-0 hover:bg-red-500/15 hover:text-red-400 focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100"
+                      className="mr-1.5 flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--accent-crimson-soft)] hover:text-[var(--accent-crimson)]"
                       aria-label={`Удалить сет ${ws.name}`}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -594,32 +684,82 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
         )}
       </aside>
 
-      {/* CENTER: Tactical Board + Single-Row Controls */}
+      {/* CENTER: Mobile One-Screen Experience (Mode Switch + Progress/Combo + Board + Live Feedback + 1 Action Row) */}
       <section className="order-1 flex min-w-0 flex-col items-center justify-start lg:order-2">
-        <div className="w-full min-w-0 max-w-[min(100%,620px)] space-y-2.5">
-          {/* Top prompt strip */}
-          <div className="flex items-center justify-between gap-2 px-1 text-xs">
-            <div className="flex min-w-0 items-center gap-2 font-semibold">
-              <span
-                className={`h-3 w-3 shrink-0 rounded-sm border ${
-                  orientation === 'w' ? 'border-slate-500 bg-[#f4f1ea]' : 'border-slate-500 bg-[#1c2028]'
-                }`}
-              />
-              <span className="truncate">
-                {currentPuzzle
-                  ? `Ход ${orientation === 'w' ? 'белых' : 'чёрных'} — найдите лучший ход`
-                  : loading
-                    ? 'Загрузка базы задач...'
-                    : 'Выберите режим или создайте сет'}
-              </span>
+        <div className="w-full min-w-0 max-w-[min(100%,620px)] space-y-2">
+          {/* Mobile Compact Mode Switcher + Filter Button (< 1024px) */}
+          <div className="flex items-center gap-1.5 lg:hidden">
+            <div className="grid flex-1 grid-cols-3 gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1">
+              {(
+                [
+                  { id: 'adaptive', label: 'Адаптив' },
+                  { id: 'mistakes', label: dueMistakes.length > 0 ? `SRS (${dueMistakes.length})` : 'Ошибки' },
+                  { id: 'woodpecker', label: 'Дятел' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setMode(tab.id);
+                    pickNext(tab.id);
+                  }}
+                  className={`min-h-[34px] truncate rounded-lg px-2 text-xs font-semibold transition ${
+                    mode === tab.id
+                      ? 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]'
+                      : 'text-[var(--text-muted)]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
-            {currentPuzzle && (
-              <span className="shrink-0 rounded-md bg-[var(--bg-elevated)] px-2 py-0.5 font-mono text-[11px] font-bold text-[var(--accent-primary)]">
-                {currentPuzzle.rating} Elo
-              </span>
-            )}
+            <button
+              type="button"
+              onClick={() => setFilterSheetOpen(true)}
+              aria-label="Фильтр мотивов и сеты Дятла"
+              className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]"
+            >
+              <SlidersHorizontal className="h-4 w-4" />
+            </button>
           </div>
 
+          {/* Session Progress Bar + Combo Pill + Puzzle Elo */}
+          <div className="flex items-center gap-2 px-0.5">
+            <div
+              className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--bg-surface)]"
+              role="progressbar"
+              aria-valuenow={progressInfo.done}
+              aria-valuemin={0}
+              aria-valuemax={progressInfo.total}
+              aria-label="Прогресс серии задач"
+            >
+              <div
+                className="h-full rounded-full bg-[var(--accent-primary)] transition-[width] duration-300 ease-out"
+                style={{ width: `${Math.max(progressInfo.pct, progressInfo.done > 0 ? 8 : 0)}%` }}
+              />
+            </div>
+
+            <span className="cf-num shrink-0 font-mono text-[11px] font-bold text-[var(--text-muted)]">
+              {progressInfo.done}/{progressInfo.total}
+            </span>
+
+            <span
+              key={comboPopKey}
+              className={`cf-num inline-flex shrink-0 items-center gap-1 rounded-lg bg-[var(--accent-streak-soft)] px-2 py-0.5 font-mono text-[11.5px] font-bold text-[var(--accent-streak)] ${
+                comboPopKey > 0 ? 'cf-combo-pop' : ''
+              }`}
+            >
+              <Flame className="h-3 w-3 fill-current" />
+              <span>×{trainingProfile.streak} комбо</span>
+            </span>
+
+            <span className="cf-num min-w-[54px] shrink-0 rounded-lg bg-[var(--bg-elevated)] px-2 py-0.5 text-center font-mono text-[11px] font-bold text-[var(--text-secondary)]">
+              {currentPuzzle ? currentPuzzle.rating : '----'}
+            </span>
+          </div>
+
+          {/* Chess Board */}
           <div className="relative">
             <InteractiveBoard
               fen={fen}
@@ -638,17 +778,17 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
               <div className="absolute inset-0 z-30 flex items-center justify-center rounded-xl bg-black/65 p-3 backdrop-blur-[2px]">
                 <div className="cf-card flex max-w-sm flex-col items-center gap-3 p-6 text-center shadow-2xl">
                   <Trophy className="h-9 w-9 text-[var(--accent-primary)]" />
-                  <h3 className="text-base font-bold">
+                  <h3 className="font-display text-lg font-semibold">
                     Цикл #{activeWpSet.cycles[activeWpSet.currentCycleIndex].cycleNum} завершён!
                   </h3>
-                  <div className="font-mono text-xs text-[var(--text-secondary)]">
-                    Точность:{' '}
+                  <div className="cf-num font-mono text-xs text-[var(--text-secondary)]">
+                    Точность{' '}
                     {Math.round(
                       (activeWpSet.cycles[activeWpSet.currentCycleIndex].solvedCount /
                         Math.max(1, activeWpSet.puzzleIds.length)) *
                         100
                     )}
-                    % · Время:{' '}
+                    % · Время{' '}
                     {formatDurationRu(activeWpSet.cycles[activeWpSet.currentCycleIndex].durationSec)}
                   </div>
                   <button
@@ -658,7 +798,7 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
                       onSaveWoodpecker(nextSet);
                       loadPuzzle(puzzleById.get(nextSet.puzzleIds[0]) ?? null);
                     }}
-                    className="cf-btn cf-btn-primary w-full py-2 text-xs"
+                    className="cf-btn cf-btn-primary w-full text-xs"
                   >
                     <RefreshCw className="h-3.5 w-3.5" /> Начать цикл #{activeWpSet.cycles.length + 1}
                   </button>
@@ -667,24 +807,89 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
             )}
           </div>
 
-          {/* Single-row controls flush with board, wrapping cleanly on narrow screens */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5">
+          {/* Live Feedback Banner directly beneath board (always visible inside 390x844 without scrolling) */}
+          <div
+            role="status"
+            aria-live="polite"
+            className={`flex min-h-[60px] items-center justify-between gap-2.5 rounded-2xl border px-3.5 py-2.5 transition-colors ${bannerClasses}`}
+          >
+            <div className="flex min-w-0 items-center gap-2.5">
+              {feedbackBanner.tone === 'solved' ? (
+                <CheckCircle2 className="h-5 w-5 shrink-0 text-[var(--accent-emerald)]" />
+              ) : feedbackBanner.tone === 'wrong' ? (
+                <XCircle className="h-5 w-5 shrink-0 text-[var(--accent-crimson)]" />
+              ) : (
+                <span
+                  className={`h-3.5 w-3.5 shrink-0 rounded-sm border ${
+                    orientation === 'w'
+                      ? 'border-slate-500 bg-[#f4f1ea]'
+                      : 'border-slate-500 bg-[#1c2028]'
+                  }`}
+                />
+              )}
+              <div className="min-w-0">
+                <div className="truncate text-[13px] font-bold leading-snug text-[var(--text-primary)]">
+                  {feedbackBanner.title}
+                </div>
+                <div className="truncate text-[11.5px] leading-snug text-[var(--text-secondary)]">
+                  {feedbackBanner.sub}
+                </div>
+              </div>
+            </div>
+
+            {lastDelta !== null && (
+              <span
+                className={`cf-num min-w-[66px] shrink-0 rounded-lg px-2 py-1 text-center font-mono text-xs font-extrabold ${
+                  lastDelta >= 0
+                    ? 'bg-[var(--accent-emerald)] text-[#041b13]'
+                    : 'bg-[var(--accent-crimson)] text-white'
+                }`}
+              >
+                {lastDelta >= 0 ? `+${lastDelta}` : lastDelta} Elo
+              </span>
+            )}
+          </div>
+
+          {/* Single Action Row >= 44px */}
+          {status === 'solved' ? (
+            <div className="grid grid-cols-[1fr_1.5fr] gap-2">
               <button
                 type="button"
-                disabled={!currentPuzzle || status === 'solved'}
-                onClick={() => setHintShown(true)}
-                className="cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs"
+                disabled={!currentPuzzle}
+                onClick={() => currentPuzzle && loadPuzzle(currentPuzzle, true)}
+                className="cf-btn cf-btn-touch text-xs"
               >
-                <Lightbulb className="h-3.5 w-3.5" /> Подсказка
+                <RotateCcw className="h-4 w-4 shrink-0" />
+                <span>Повторить</span>
               </button>
               <button
                 type="button"
-                disabled={!currentPuzzle || status === 'solved'}
-                onClick={handleRevealSolution}
-                className="cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs"
+                onClick={() => pickNext(mode, themeFilter, currentPuzzle?.id)}
+                className="cf-btn cf-btn-primary cf-btn-touch text-sm"
               >
-                <Eye className="h-3.5 w-3.5" /> Решение
+                <span>Следующая</span>
+                <ArrowRight className="h-4 w-4 shrink-0" />
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+              <button
+                type="button"
+                disabled={!currentPuzzle}
+                onClick={() => setHintShown(true)}
+                className={`cf-btn cf-btn-touch gap-1 px-1.5 text-xs ${hintShown ? 'cf-chip-active' : ''}`}
+              >
+                <Lightbulb className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">Подсказка</span>
+              </button>
+              <button
+                type="button"
+                disabled={!currentPuzzle}
+                onClick={handleRevealSolution}
+                className="cf-btn cf-btn-touch gap-1 px-1.5 text-xs"
+              >
+                <Eye className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">Решение</span>
               </button>
               <button
                 type="button"
@@ -695,98 +900,53 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
                     createEmptyGame(fen, currentPuzzle.label ?? `Задача #${currentPuzzle.id}`)
                   )
                 }
-                className="cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs"
+                className="cf-btn cf-btn-touch gap-1 px-1.5 text-xs"
               >
-                <LineChart className="h-3.5 w-3.5" /> В Анализ
+                <LineChart className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">В Анализ</span>
               </button>
             </div>
-
-            <button
-              type="button"
-              onClick={() => pickNext(mode, themeFilter, currentPuzzle?.id)}
-              className="cf-btn cf-btn-primary ml-auto whitespace-nowrap px-3.5 py-1.5 text-xs"
-            >
-              Следующая <ArrowRight className="h-3.5 w-3.5" />
-            </button>
-          </div>
+          )}
         </div>
       </section>
 
-      {/* RIGHT: Feedback, Motifs & Woodpecker Progress */}
-      <aside className="cf-card order-2 flex min-w-0 flex-col gap-4 p-4 lg:order-3 lg:h-[676px] lg:overflow-y-auto">
+      {/* RIGHT: Motifs, Woodpecker Cycles & Skip */}
+      <aside className="cf-card order-2 flex min-w-0 flex-col gap-4 p-4 lg:order-3 lg:h-[690px] lg:overflow-y-auto">
         <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
           <div className="flex items-center gap-2">
             <Crosshair className="h-4 w-4 text-[var(--accent-primary)]" />
-            <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              Статус решения
-            </span>
+            <span className="text-xs font-bold text-[var(--text-secondary)]">Детали задачи</span>
           </div>
-          {lastDelta !== null && (
-            <span
-              className={`rounded-md px-2 py-0.5 font-mono text-xs font-bold ${
-                lastDelta >= 0 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-red-500/15 text-red-400'
-              }`}
-            >
-              {lastDelta >= 0 ? `+${lastDelta}` : lastDelta} Elo
-            </span>
-          )}
+          <button
+            type="button"
+            onClick={() => pickNext(mode, themeFilter, currentPuzzle?.id)}
+            className="cf-btn cf-btn-compact cf-btn-ghost text-xs text-[var(--accent-primary)]"
+          >
+            Пропустить →
+          </button>
         </div>
 
-        {/* Status Card */}
-        {status === 'solved' ? (
-          <div className="flex items-start gap-2.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3.5 text-xs text-emerald-300">
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-            <div className="space-y-1">
-              <div className="font-semibold">
-                {hadMistake ? 'Решено (со второй попытки)' : 'Идеально! Задача решена чисто'}
-              </div>
-              <div className="text-[11px] opacity-85">
-                Нажмите «Следующая», чтобы перейти к следующей позиции.
-              </div>
-            </div>
-          </div>
-        ) : status === 'wrong' ? (
-          <div className="flex items-start gap-2.5 rounded-xl border border-red-500/35 bg-red-500/10 p-3.5 text-xs text-red-300">
-            <XCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            <div className="space-y-1">
-              <div className="font-semibold">Неточный ход</div>
-              <div className="text-[11px] opacity-85">
-                Задача добавлена в очередь ошибок SRS. Попробуйте ещё раз или возьмите подсказку.
-              </div>
-            </div>
-          </div>
-        ) : status === 'revealed' ? (
-          <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-3.5 text-xs text-amber-200">
-            Зелёной стрелкой показан сильнейший ход движка. Выполните его на доске, чтобы закрепить зрительно.
-          </div>
-        ) : (
-          <div className="cf-elevated p-3.5 text-xs leading-relaxed text-[var(--text-secondary)]">
-            Проверьте все форсированные ходы в порядке: <strong>Шахи → Взятия → Угрозы</strong>.
-          </div>
-        )}
-
-        {/* Puzzle metadata & themes */}
         {currentPuzzle && (
           <div className="space-y-2.5">
             {currentPuzzle.label && (
-              <div className="text-xs font-medium text-[var(--text-primary)]">{currentPuzzle.label}</div>
+              <div className="text-xs font-semibold text-[var(--text-primary)]">{currentPuzzle.label}</div>
             )}
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              Темы задачи {status === 'solved' || status === 'revealed' ? '' : '(откроются после решения)'}
+            <div className="text-xs font-medium text-[var(--text-muted)]">
+              Темы {status === 'solved' || status === 'revealed' ? '' : '(откроются после решения)'}
             </div>
             <div className="flex flex-wrap gap-1.5">
               {status === 'solved' || status === 'revealed' ? (
                 currentPuzzle.themes.map((t) => (
                   <span
                     key={t}
-                    className="rounded-md bg-[var(--accent-primary-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-primary)]"
+                    className="rounded-lg bg-[var(--accent-primary-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-primary)]"
                   >
                     {TACTIC_THEME_RU[t] ?? t}
                   </span>
                 ))
               ) : (
-                <span className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5 text-[11px] text-[var(--text-muted)]">
-                  Скрыто до решения · глубина {Math.ceil((currentPuzzle.moves.length - (currentPuzzle.hasSetupMove ? 1 : 0)) / 2)} ход.
+                <span className="cf-num rounded-lg bg-[var(--bg-elevated)] px-2.5 py-1 text-xs text-[var(--text-muted)]">
+                  Глубина: {Math.ceil((currentPuzzle.moves.length - (currentPuzzle.hasSetupMove ? 1 : 0)) / 2)} ход.
                 </span>
               )}
             </div>
@@ -795,13 +955,13 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
 
         {/* Woodpecker Cycles Comparison */}
         {mode === 'woodpecker' && activeWpSet && (
-          <div className="mt-auto space-y-2 border-t border-[var(--border-subtle)] pt-3">
-            <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              <span className="flex items-center gap-1">
-                <Flame className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+          <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3">
+            <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-secondary)]">
+              <span className="flex items-center gap-1.5">
+                <Flame className="h-3.5 w-3.5 text-[var(--accent-streak)]" />
                 Циклы Дятла
               </span>
-              <span className="font-mono">
+              <span className="cf-num font-mono">
                 {Math.min(activeWpSet.currentPuzzleIndex, activeWpSet.puzzleIds.length)}/{activeWpSet.puzzleIds.length}
               </span>
             </div>
@@ -815,8 +975,8 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
                     className="cf-elevated flex items-center justify-between px-3 py-2 text-xs"
                   >
                     <span className="font-semibold">Цикл #{cyc.cycleNum}</span>
-                    <div className="flex items-center gap-3 font-mono text-[11px]">
-                      <span className="text-emerald-400">{acc}%</span>
+                    <div className="cf-num flex items-center gap-3 font-mono text-[11px]">
+                      <span className="font-bold text-[var(--accent-emerald)]">{acc}%</span>
                       <span className="flex items-center gap-1 text-[var(--text-muted)]">
                         <Clock className="h-3 w-3" /> {formatDurationRu(cyc.durationSec)}
                       </span>
@@ -839,6 +999,61 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
         )}
       </aside>
 
+      {/* Mobile Bottom Sheet for Theme Filter & Woodpecker Creation */}
+      <BottomSheet
+        open={filterSheetOpen}
+        title="Мотивы и сеты Дятла"
+        onClose={() => setFilterSheetOpen(false)}
+      >
+        <div className="space-y-4">
+          <div>
+            <label
+              htmlFor="cf-mobile-tactics-theme"
+              className="mb-1.5 block text-xs font-semibold text-[var(--text-secondary)]"
+            >
+              Фильтр мотива (Адаптив)
+            </label>
+            <select
+              id="cf-mobile-tactics-theme"
+              value={themeFilter}
+              onChange={(e) => {
+                const nextTh = e.target.value;
+                setThemeFilter(nextTh);
+                setMode('adaptive');
+                pickNext('adaptive', nextTh);
+                setFilterSheetOpen(false);
+              }}
+              className="min-h-[44px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 text-sm"
+            >
+              <option value="all">Все мотивы ({allPuzzles.length})</option>
+              {trainingProfile.customPuzzles.length > 0 && (
+                <option value="pgnBlunder">
+                  Мои зевки из PGN ({trainingProfile.customPuzzles.length})
+                </option>
+              )}
+              {themeCounts.map(([theme, cnt]) => (
+                <option key={theme} value={theme}>
+                  {TACTIC_THEME_RU[theme] ?? theme} ({cnt})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="border-t border-[var(--border-subtle)] pt-3">
+            <button
+              type="button"
+              onClick={() => {
+                setFilterSheetOpen(false);
+                setWpModalOpen(true);
+              }}
+              className="cf-btn cf-btn-primary w-full text-xs"
+            >
+              <Plus className="h-4 w-4" /> Создать новый сет Дятла
+            </button>
+          </div>
+        </div>
+      </BottomSheet>
+
       {/* CREATE WOODPECKER SET MODAL */}
       <ModalDialog
         open={wpModalOpen}
@@ -847,14 +1062,18 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
       >
         <div className="space-y-4">
           <div>
-            <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+            <label
+              htmlFor="cf-wp-name"
+              className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
+            >
               Название сета
             </label>
             <input
+              id="cf-wp-name"
               type="text"
               value={wpName}
               onChange={(e) => setWpName(e.target.value)}
-              className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 text-sm"
+              className="min-h-[44px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 text-sm lg:min-h-[38px]"
             />
           </div>
 
@@ -879,13 +1098,17 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
           {wpSource === 'builtin' && (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                <label
+                  htmlFor="cf-wp-size"
+                  className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
+                >
                   Размер сета
                 </label>
                 <select
+                  id="cf-wp-size"
                   value={wpSize}
                   onChange={(e) => setWpSize(Number(e.target.value))}
-                  className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-2 text-xs"
+                  className="min-h-[44px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-2 text-xs lg:min-h-[38px]"
                 >
                   <option value={12}>12 задач (быстрый)</option>
                   <option value={24}>24 задачи (стандарт)</option>
@@ -893,13 +1116,17 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                <label
+                  htmlFor="cf-wp-theme"
+                  className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
+                >
                   Мотив
                 </label>
                 <select
+                  id="cf-wp-theme"
                   value={wpTheme}
                   onChange={(e) => setWpTheme(e.target.value)}
-                  className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-2 text-xs"
+                  className="min-h-[44px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-2 text-xs lg:min-h-[38px]"
                 >
                   <option value="all">Все мотивы (~{trainingProfile.puzzleRating} Elo)</option>
                   {themeCounts.slice(0, 16).map(([th]) => (

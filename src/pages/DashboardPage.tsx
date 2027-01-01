@@ -2,23 +2,22 @@ import React, { useMemo } from 'react';
 import {
   ArrowRight,
   BookOpen,
+  Check,
   CheckCircle2,
   Crosshair,
   Flame,
-  GraduationCap,
   LineChart,
-  Sparkles,
-  Swords,
   Target,
   Upload,
   Wand2,
+  Zap,
 } from 'lucide-react';
 import type { GameRecord, NavSection } from '../types/chess';
 import type { OpponentProfile } from '../types/scouting';
 import type { SrsCard, TrainingProfile, WoodpeckerSet } from '../types/training';
-import { getDueCards } from '../training/srs';
+import { buildDailyQuestPlan, getRankBySkillScore } from '../training/dailyQuest';
 import { computeUserSkillSummary } from '../training/skillRadar';
-import { formatDurationRu } from '../training/woodpecker';
+import { getDueCards } from '../training/srs';
 
 interface DashboardPageProps {
   games: GameRecord[];
@@ -33,10 +32,10 @@ interface DashboardPageProps {
 
 const SKILL_AXES = [
   { key: 'tactics', label: 'Тактика' },
-  { key: 'openings', label: 'Дебюты SRS' },
+  { key: 'openings', label: 'Дебюты' },
   { key: 'theory', label: 'Уроки' },
   { key: 'endgame', label: 'Этюды' },
-  { key: 'analysis', label: 'Анализ PGN' },
+  { key: 'analysis', label: 'Анализ' },
   { key: 'scouting', label: 'Скаутинг' },
 ] as const;
 
@@ -62,18 +61,28 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     [trainingProfile, srsCards, woodpeckerSets, games, opponents]
   );
 
+  const quest = useMemo(
+    () =>
+      buildDailyQuestPlan({
+        trainingProfile,
+        srsCards,
+        woodpeckerSets,
+        games,
+      }),
+    [trainingProfile, srsCards, woodpeckerSets, games]
+  );
+
+  const rank = useMemo(() => getRankBySkillScore(skills.overallScore), [skills.overallScore]);
   const dueOpenings = useMemo(() => getDueCards(srsCards, 'opening'), [srsCards]);
-  const dueMistakes = useMemo(() => getDueCards(srsCards, 'tactic_mistake'), [srsCards]);
-  const totalDue = dueOpenings.length + dueMistakes.length;
-
   const activeWp = woodpeckerSets[0];
+  const customOpponentsCount = opponents.filter((o) => !o.isLegend).length;
 
-  // Clean 6-axis Skill Radar SVG
-  const vbW = 340;
-  const vbH = 276;
+  // 6-axis Skill Radar SVG
+  const vbW = 320;
+  const vbH = 258;
   const cx = vbW / 2;
   const cy = vbH / 2 + 2;
-  const radius = 86;
+  const radius = 80;
   const pointAt = (i: number, pct: number) => {
     const a = -Math.PI / 2 + (i * 2 * Math.PI) / SKILL_AXES.length;
     const r = (Math.max(8, Math.min(100, pct)) / 100) * radius;
@@ -84,126 +93,317 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
   }).join(' ');
 
+  const moduleCards: Array<{
+    id: string;
+    title: string;
+    description: string;
+    metric: string;
+    section: NavSection;
+    icon: React.FC<{ className?: string }>;
+  }> = [
+    {
+      id: 'tactics',
+      title: activeWp ? activeWp.name : 'Адаптивная тактика',
+      description: activeWp
+        ? `Цикл #${activeWp.cycles[activeWp.currentCycleIndex]?.cycleNum ?? 1}, закрепление мотивов на скорость`
+        : 'Подбор задач под текущий рейтинг и очередь ошибок',
+      metric: activeWp
+        ? `${Math.min(activeWp.currentPuzzleIndex, activeWp.puzzleIds.length)} / ${activeWp.puzzleIds.length}`
+        : `${trainingProfile.puzzleRating} Elo`,
+      section: 'tactics',
+      icon: Crosshair,
+    },
+    {
+      id: 'openings',
+      title: 'Дебюты SRS',
+      description:
+        dueOpenings.length > 0
+          ? 'Ветки ждут интервального повторения по SM-2'
+          : '18 встроенных дебютов и импорт собственного репертуара',
+      metric: dueOpenings.length > 0 ? `${dueOpenings.length} повтор` : '18 линий',
+      section: 'openings',
+      icon: BookOpen,
+    },
+    {
+      id: 'studies',
+      title: 'Этюды и уроки',
+      description: 'Классические окончания с доигрыванием против Stockfish 19',
+      metric: `${trainingProfile.completedStudyIds.length}/48 этюдов`,
+      section: 'studies',
+      icon: Wand2,
+    },
+    {
+      id: 'scouting',
+      title: 'Досье и двойники',
+      description: 'Стилевой профиль, анти-дебют и спарринг против легенд',
+      metric: `${customOpponentsCount + 6} профилей`,
+      section: 'scouting',
+      icon: Target,
+    },
+  ];
+
   return (
-    <div className="mx-auto w-full max-w-[1440px] flex-1 space-y-5 p-4 lg:p-6">
-      {/* HERO & QUICK ACTIONS */}
-      <section className="cf-card p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--accent-primary)]">
-              <Sparkles className="h-3.5 w-3.5" /> Центр подготовки ChessForge
+    <div className="mx-auto w-full max-w-[1380px] flex-1 space-y-5 px-3.5 py-3.5 lg:space-y-6 lg:px-6 lg:py-6">
+      {/* TOP GRID: League + 7-day chain (left) & Daily Quest Path (right) */}
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[400px_minmax(0,1fr)] lg:gap-6">
+        {/* League & 7-Day Activity Chain (Obsidian Club) */}
+        <section className="cf-card-hero p-4 sm:p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h1 className="font-display text-2xl font-semibold leading-tight tracking-tight text-[var(--text-primary)]">
+                {rank.title}
+              </h1>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-secondary)]">
+                <span className="inline-flex items-center gap-1 font-medium text-[var(--accent-streak)]">
+                  <Flame className="h-3.5 w-3.5 fill-current" />
+                  <span className="cf-num font-mono font-bold">{quest.dailyStreak}</span>
+                  <span>дн. подряд</span>
+                </span>
+                <span className="cf-num font-mono font-semibold text-[var(--text-primary)]">
+                  {trainingProfile.puzzleRating} Elo
+                </span>
+              </div>
             </div>
-            <h1 className="text-xl font-bold tracking-tight">Ваш шахматный прогресс и план на сегодня</h1>
-            <p className="text-xs text-[var(--text-secondary)]">
-              Офлайн-студия: Stockfish 19 WASM · 3 865 ECO · 2 227 тактик · 18 дебютов SRS · 48 этюдов · 24 урока · 6 легенд.
-            </p>
+
+            <div className="shrink-0 rounded-xl bg-[var(--accent-primary-soft)] px-2.5 py-1.5 text-right">
+              <div className="cf-num font-mono text-sm font-bold leading-none text-[var(--accent-primary)]">
+                {skills.overallScore}
+                <span className="text-[11px] font-semibold opacity-75">/100</span>
+              </div>
+              {rank.nextTitle && rank.nextMinScore !== undefined && (
+                <div className="mt-1 text-[10px] font-medium text-[var(--text-secondary)]">
+                  до {rank.nextTitleGenitive ?? rank.nextTitle}: {Math.max(0, rank.nextMinScore - skills.overallScore)}
+                </div>
+              )}
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={onOpenImport} className="cf-btn text-xs">
-              <Upload className="h-3.5 w-3.5" /> Импорт PGN / Lichess
+
+          {/* 7-day chain Пн..Вс */}
+          <div
+            className="mt-4 grid grid-cols-7 gap-1.5"
+            aria-label="Активность за текущую неделю"
+          >
+            {quest.weekChain.map((day) => {
+              const circleClass = day.isToday
+                ? day.done
+                  ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
+                  : 'bg-[var(--accent-primary-soft)] border-[var(--accent-primary)] text-[var(--accent-primary)]'
+                : day.done
+                  ? 'bg-[var(--accent-primary-soft)] border-[var(--accent-primary)] text-[var(--accent-primary)]'
+                  : 'bg-[var(--bg-primary)] border-[var(--border-subtle)] text-[var(--text-muted)]';
+
+              return (
+                <div
+                  key={day.dateKey}
+                  className="flex flex-col items-center gap-1.5"
+                  title={`${day.label} (${day.dateKey}): ${day.xp} XP`}
+                >
+                  <div
+                    className={`cf-num flex h-8 w-8 items-center justify-center rounded-full border font-mono text-[11px] font-bold transition ${circleClass} ${
+                      day.isFuture ? 'opacity-45' : ''
+                    }`}
+                  >
+                    {day.done ? <Check className="h-3.5 w-3.5 stroke-[2.75]" /> : day.dayNum}
+                  </div>
+                  <span
+                    className={`text-[10px] font-semibold ${
+                      day.isToday ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'
+                    }`}
+                  >
+                    {day.label}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Compact stats strip without nested bordered boxes */}
+          <div className="mt-4 grid grid-cols-3 gap-2 border-t border-[var(--border-subtle)] pt-3.5">
+            <button
+              type="button"
+              onClick={() => onNavigate('tactics')}
+              className="rounded-xl bg-[var(--bg-elevated)] px-2.5 py-2 text-left transition hover:bg-[var(--bg-hover)]"
+            >
+              <div className="text-[11px] text-[var(--text-muted)]">Задачи</div>
+              <div className="cf-num mt-0.5 font-mono text-base font-bold text-[var(--text-primary)]">
+                {trainingProfile.solvedCount}
+              </div>
             </button>
-            <button type="button" onClick={() => onNavigate('play')} className="cf-btn text-xs">
-              <Swords className="h-3.5 w-3.5" /> Спарринг с двойником
+
+            <button
+              type="button"
+              onClick={() => onNavigate('openings')}
+              className="rounded-xl bg-[var(--bg-elevated)] px-2.5 py-2 text-left transition hover:bg-[var(--bg-hover)]"
+            >
+              <div className="text-[11px] text-[var(--text-muted)]">SRS повтор</div>
+              <div className="cf-num mt-0.5 font-mono text-base font-bold text-[var(--accent-azure)]">
+                {dueOpenings.length}
+              </div>
             </button>
-            <button type="button" onClick={() => onNavigate('tactics')} className="cf-btn cf-btn-primary text-xs">
-              <Crosshair className="h-3.5 w-3.5" /> Решать тактику
+
+            <button
+              type="button"
+              onClick={() => onNavigate('analyze')}
+              className="rounded-xl bg-[var(--bg-elevated)] px-2.5 py-2 text-left transition hover:bg-[var(--bg-hover)]"
+            >
+              <div className="text-[11px] text-[var(--text-muted)]">Партии</div>
+              <div className="cf-num mt-0.5 font-mono text-base font-bold text-[var(--text-primary)]">
+                {games.length}
+              </div>
             </button>
           </div>
-        </div>
+        </section>
 
-        {/* 4 KPI Strip */}
-        <div className="mt-5 grid grid-cols-2 gap-2.5 sm:gap-3.5 xl:grid-cols-4">
-          <button
-            type="button"
-            onClick={() => onNavigate('tactics')}
-            className="cf-elevated flex min-w-0 items-center justify-between p-3 text-left transition hover:border-[var(--accent-primary)] sm:p-4"
-          >
-            <div className="min-w-0">
-              <div className="text-[11px] text-[var(--text-muted)]">Тактический рейтинг</div>
-              <div className="mt-1 font-mono text-xl font-bold text-[var(--accent-primary)] sm:text-2xl">
-                {trainingProfile.puzzleRating}
-              </div>
-              <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-                Решено {trainingProfile.solvedCount} · серия 🔥{trainingProfile.streak}
-              </div>
+        {/* Daily Quest Path (Pulse Arena) */}
+        <section className="cf-card p-4 sm:p-5">
+          <div className="flex items-baseline justify-between gap-2">
+            <div className="flex items-baseline gap-2.5">
+              <h2 className="text-base font-bold tracking-tight">Маршрут дня</h2>
+              <span className="cf-num font-mono text-xs font-semibold text-[var(--text-muted)]">
+                {quest.completedSteps} из {quest.totalSteps}
+              </span>
             </div>
-            <Crosshair className="hidden h-7 w-7 shrink-0 text-[var(--accent-primary)] opacity-75 sm:block" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onNavigate(dueOpenings.length >= dueMistakes.length ? 'openings' : 'tactics')}
-            className="cf-elevated flex min-w-0 items-center justify-between p-3 text-left transition hover:border-[var(--accent-primary)] sm:p-4"
-          >
-            <div className="min-w-0">
-              <div className="text-[11px] text-[var(--text-muted)]">К повторению (SRS)</div>
-              <div className="mt-1 font-mono text-xl font-bold text-[var(--accent-emerald)] sm:text-2xl">
-                {totalDue}
-              </div>
-              <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-                Дебюты: {dueOpenings.length} · Ошибки: {dueMistakes.length}
-              </div>
-            </div>
-            <BookOpen className="hidden h-7 w-7 shrink-0 text-[var(--accent-emerald)] opacity-75 sm:block" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onNavigate('lessons')}
-            className="cf-elevated flex min-w-0 items-center justify-between p-3 text-left transition hover:border-[var(--accent-primary)] sm:p-4"
-          >
-            <div className="min-w-0">
-              <div className="text-[11px] text-[var(--text-muted)]">Уроки и этюды</div>
-              <div className="mt-1 flex flex-wrap items-baseline gap-x-1 font-mono text-xl font-bold sm:text-2xl">
-                <span>
-                  {trainingProfile.completedLessonIds.length}
-                  <span className="text-xs font-normal text-[var(--text-muted)] sm:text-sm">/24</span>
-                </span>
-                <span className="text-xs text-[var(--border-strong)] sm:text-sm">·</span>
-                <span>
-                  {trainingProfile.completedStudyIds.length}
-                  <span className="text-xs font-normal text-[var(--text-muted)] sm:text-sm">/48</span>
-                </span>
-              </div>
-              <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">Курс и классика эндшпиля</div>
-            </div>
-            <GraduationCap className="hidden h-7 w-7 shrink-0 text-[var(--accent-azure)] opacity-75 sm:block" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onNavigate('scouting')}
-            className="cf-elevated flex min-w-0 items-center justify-between p-3 text-left transition hover:border-[var(--accent-primary)] sm:p-4"
-          >
-            <div className="min-w-0">
-              <div className="text-[11px] text-[var(--text-muted)]">Партии и досье</div>
-              <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5 font-mono text-xl font-bold sm:text-2xl">
-                <span>{games.length}</span>
-                <span className="text-xs font-normal text-[var(--text-muted)]">
-                  · {opponents.filter((o) => !o.isLegend).length + 6} профилей
-                </span>
-              </div>
-              <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-                Разобрано SF: {games.filter((g) => g.analyzed).length} · Зевков: {trainingProfile.customPuzzles.length}
-              </div>
-            </div>
-            <Target className="hidden h-7 w-7 shrink-0 text-[var(--accent-primary)] opacity-75 sm:block" />
-          </button>
-        </div>
-      </section>
-
-      {/* ROW 2: SKILL RADAR + DAILY TRAINING PLAN */}
-      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[400px_minmax(0,1fr)]">
-        {/* Skill Radar Card */}
-        <section className="cf-card space-y-3 p-5">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold">Радар навыков</h2>
-            <span className="rounded-md bg-[var(--accent-primary-soft)] px-2 py-0.5 font-mono text-xs font-bold text-[var(--accent-primary)]">
-              Индекс {skills.overallScore}/100
+            <span className="cf-num font-mono text-xs font-bold text-[var(--accent-primary)]">
+              {quest.todayXp} / {quest.xpGoal} XP
             </span>
           </div>
 
-          <svg viewBox={`0 0 ${vbW} ${vbH}`} className="mx-auto w-full max-w-[330px] select-none">
+          <div
+            className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-[var(--bg-primary)]"
+            role="progressbar"
+            aria-valuenow={quest.todayXp}
+            aria-valuemin={0}
+            aria-valuemax={quest.xpGoal}
+            aria-label="Дневной прогресс XP"
+          >
+            <div
+              className="h-full rounded-full bg-[var(--accent-primary)] transition-[width] duration-300 ease-out"
+              style={{ width: `${Math.max(quest.xpPct, quest.todayXp > 0 ? 6 : 0)}%` }}
+            />
+          </div>
+
+          {/* 4-Step Vertical Quest Path */}
+          <div className="relative mt-4 space-y-2">
+            <div
+              className="pointer-events-none absolute bottom-6 left-[25px] top-6 w-0.5 bg-[var(--border-strong)]"
+              aria-hidden="true"
+            />
+            {quest.steps.map((step) => {
+              const isCurrent = step.status === 'current';
+              const isDone = step.status === 'done';
+              return (
+                <button
+                  key={step.id}
+                  type="button"
+                  onClick={() => onNavigate(step.targetSection)}
+                  className={`relative flex min-h-[58px] w-full items-center gap-3 rounded-2xl border px-3 py-2.5 text-left transition ${
+                    isCurrent
+                      ? 'border-[var(--accent-primary)] bg-[var(--accent-primary-soft)]'
+                      : 'border-transparent bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)]'
+                  }`}
+                >
+                  <span
+                    className={`cf-num relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 font-mono text-xs font-extrabold ${
+                      isDone
+                        ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
+                        : isCurrent
+                          ? 'border-[var(--accent-primary)] bg-[var(--bg-primary)] text-[var(--accent-primary)]'
+                          : 'border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-muted)]'
+                    }`}
+                  >
+                    {isDone ? <Check className="h-3.5 w-3.5 stroke-[3]" /> : step.stepNumber}
+                  </span>
+
+                  <span className="min-w-0 flex-1">
+                    <span
+                      className={`block truncate text-[13px] font-semibold leading-snug ${
+                        isDone ? 'text-[var(--text-secondary)]' : 'text-[var(--text-primary)]'
+                      }`}
+                    >
+                      {step.title}
+                    </span>
+                    <span className="mt-0.5 block truncate text-[11.5px] text-[var(--text-muted)]">
+                      {step.subtitle}
+                    </span>
+                  </span>
+
+                  <span
+                    className={`cf-num shrink-0 rounded-lg px-2 py-1 font-mono text-[11px] font-bold ${
+                      isDone
+                        ? 'bg-[var(--accent-emerald-soft)] text-[var(--accent-emerald)]'
+                        : 'bg-[var(--accent-streak-soft)] text-[var(--accent-streak)]'
+                    }`}
+                  >
+                    {isDone ? 'Готово' : `+${step.xpReward} XP`}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Single Primary CTA on Screen */}
+          <div className="mt-4">
+            <button
+              type="button"
+              onClick={() => onNavigate(quest.nextStep.targetSection)}
+              className="cf-btn cf-btn-primary cf-btn-touch w-full text-sm"
+            >
+              <Zap className="h-4 w-4 shrink-0" />
+              <span>{quest.ctaLabel}</span>
+            </button>
+          </div>
+        </section>
+      </div>
+
+      {/* HORIZONTAL SWIPE RAIL ON MOBILE / 4-COL GRID ON DESKTOP */}
+      <section aria-label="Модули подготовки">
+        <div className="mb-2.5 flex items-center justify-between px-0.5">
+          <h2 className="text-xs font-bold uppercase tracking-wide text-[var(--text-muted)]">
+            Модули подготовки
+          </h2>
+          <span className="text-[11px] text-[var(--text-muted)] lg:hidden">Свайп →</span>
+        </div>
+
+        <div className="cf-hscroll flex snap-x snap-mandatory gap-2.5 pb-1 lg:grid lg:grid-cols-4 lg:gap-4 lg:overflow-visible lg:pb-0">
+          {moduleCards.map(({ id, title, description, metric, section, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => onNavigate(section)}
+              className="cf-card flex min-h-[126px] w-[224px] shrink-0 snap-start flex-col justify-between gap-3 p-3.5 text-left transition hover:border-[var(--border-strong)] lg:w-auto lg:p-4"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-display truncate text-[17px] font-semibold leading-tight text-[var(--text-primary)]">
+                    {title}
+                  </h3>
+                  <Icon className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
+                </div>
+                <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-[var(--text-secondary)]">
+                  {description}
+                </p>
+              </div>
+              <div className="flex items-center justify-between font-mono text-xs font-bold text-[var(--accent-primary)]">
+                <span className="cf-num">{metric}</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </div>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* SKILL RADAR & RECENT GAMES */}
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[360px_minmax(0,1fr)] lg:gap-6">
+        {/* Skill Radar */}
+        <section className="cf-card p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-bold">Радар навыков</h2>
+            <span className="cf-num rounded-lg bg-[var(--bg-elevated)] px-2 py-0.5 font-mono text-xs font-bold text-[var(--text-secondary)]">
+              {skills.overallScore}/100
+            </span>
+          </div>
+
+          <svg viewBox={`0 0 ${vbW} ${vbH}`} className="mx-auto mt-2 w-full max-w-[300px] select-none">
             {[25, 50, 75, 100].map((ring) => (
               <polygon
                 key={ring}
@@ -219,12 +419,23 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             ))}
             {SKILL_AXES.map((_, i) => {
               const p = pointAt(i, 100);
-              return <line key={i} x1={cx} y1={cy} x2={p.x} y2={p.y} stroke="var(--border-subtle)" strokeWidth="0.9" />;
+              return (
+                <line
+                  key={i}
+                  x1={cx}
+                  y1={cy}
+                  x2={p.x}
+                  y2={p.y}
+                  stroke="var(--border-subtle)"
+                  strokeWidth="0.9"
+                />
+              );
             })}
             <polygon
               points={skillPoly}
-              fill="rgba(54, 185, 132, 0.22)"
-              stroke="var(--accent-emerald)"
+              fill="var(--accent-primary)"
+              fillOpacity={0.18}
+              stroke="var(--accent-primary)"
               strokeWidth="2.2"
               strokeLinejoin="round"
             />
@@ -232,17 +443,42 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               const val = skills[ax.key];
               const vp = pointAt(i, val);
               const a = -Math.PI / 2 + (i * 2 * Math.PI) / SKILL_AXES.length;
-              const lx = cx + (radius + 24) * Math.cos(a);
-              const ly = cy + (radius + 24) * Math.sin(a);
-              const anchor = Math.abs(Math.cos(a)) < 0.2 ? 'middle' : Math.cos(a) > 0 ? 'start' : 'end';
-              const dy = Math.sin(a) < -0.7 ? -6 : Math.sin(a) > 0.7 ? 10 : 0;
+              const lx = cx + (radius + 22) * Math.cos(a);
+              const ly = cy + (radius + 22) * Math.sin(a);
+              const anchor =
+                Math.abs(Math.cos(a)) < 0.2 ? 'middle' : Math.cos(a) > 0 ? 'start' : 'end';
+              const dy = Math.sin(a) < -0.7 ? -6 : Math.sin(a) > 0.7 ? 9 : 0;
               return (
                 <g key={ax.key}>
-                  <circle cx={vp.x} cy={vp.y} r={3.6} fill="var(--accent-emerald)" stroke="var(--bg-surface)" strokeWidth="1.4" />
-                  <text x={lx} y={ly + dy} textAnchor={anchor} dominantBaseline="middle" fill="var(--text-secondary)" fontSize="11" fontWeight="600">
+                  <circle
+                    cx={vp.x}
+                    cy={vp.y}
+                    r={3.5}
+                    fill="var(--accent-primary)"
+                    stroke="var(--bg-surface)"
+                    strokeWidth="1.4"
+                  />
+                  <text
+                    x={lx}
+                    y={ly + dy}
+                    textAnchor={anchor}
+                    dominantBaseline="middle"
+                    fill="var(--text-secondary)"
+                    fontSize="11"
+                    fontWeight="600"
+                  >
                     {ax.label}
                   </text>
-                  <text x={lx} y={ly + dy + 13} textAnchor={anchor} dominantBaseline="middle" fill="var(--accent-emerald)" fontSize="10.5" fontWeight="700" fontFamily="ui-monospace, monospace">
+                  <text
+                    x={lx}
+                    y={ly + dy + 13}
+                    textAnchor={anchor}
+                    dominantBaseline="middle"
+                    fill="var(--accent-primary)"
+                    fontSize="10.5"
+                    fontWeight="700"
+                    fontFamily="ui-monospace, monospace"
+                  >
                     {val}
                   </text>
                 </g>
@@ -251,148 +487,82 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           </svg>
         </section>
 
-        {/* Daily Plan & Recent Activity */}
-        <div className="space-y-5">
-          {/* Actionable Daily Plan */}
-          <section className="cf-card space-y-3 p-5">
-            <h2 className="text-sm font-semibold">План тренировки на сегодня</h2>
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        {/* Recent Games */}
+        <section className="cf-card overflow-hidden">
+          <div className="flex items-center justify-between gap-2 px-4 py-3.5 sm:px-5">
+            <h2 className="flex items-center gap-2 text-sm font-bold">
+              <LineChart className="h-4 w-4 text-[var(--accent-primary)]" />
+              <span>Недавние партии</span>
+            </h2>
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => onNavigate('tactics')}
-                className="cf-elevated flex items-center justify-between gap-3 p-3.5 text-left transition hover:border-[var(--accent-primary)]"
+                onClick={onOpenImport}
+                className="cf-btn cf-btn-compact text-xs"
               >
-                <div className="flex items-start gap-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]">
-                    <Flame className="h-4 w-4" />
-                  </span>
-                  <div>
-                    <div className="text-xs font-semibold">
-                      {activeWp
-                        ? `Метод Дятла: ${activeWp.name}`
-                        : dueMistakes.length > 0
-                          ? `Закрыть ошибки SRS (${dueMistakes.length})`
-                          : 'Разминка: 10 адаптивных тактик'}
-                    </div>
-                    <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-                      {activeWp
-                        ? `Цикл #${activeWp.cycles[activeWp.currentCycleIndex]?.cycleNum ?? 1} · ${Math.min(activeWp.currentPuzzleIndex, activeWp.puzzleIds.length)}/${activeWp.puzzleIds.length} · ${formatDurationRu(activeWp.cycles[activeWp.currentCycleIndex]?.durationSec ?? 0)}`
-                        : `Калибровка под ${trainingProfile.puzzleRating} Elo`}
-                    </div>
-                  </div>
-                </div>
-                <ArrowRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+                <Upload className="h-3.5 w-3.5" />
+                <span>Импорт</span>
               </button>
-
-              <button
-                type="button"
-                onClick={() => onNavigate('openings')}
-                className="cf-elevated flex items-center justify-between gap-3 p-3.5 text-left transition hover:border-[var(--accent-primary)]"
-              >
-                <div className="flex items-start gap-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-emerald-soft)] text-[var(--accent-emerald)]">
-                    <BookOpen className="h-4 w-4" />
-                  </span>
-                  <div>
-                    <div className="text-xs font-semibold">
-                      {dueOpenings.length > 0
-                        ? `Повторить дебюты по SRS (${dueOpenings.length})`
-                        : 'Отработать 1 ветку репертуара'}
-                    </div>
-                    <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-                      18 встроенных дебютов + импорт своих PGN
-                    </div>
-                  </div>
-                </div>
-                <ArrowRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onNavigate('studies')}
-                className="cf-elevated flex items-center justify-between gap-3 p-3.5 text-left transition hover:border-[var(--accent-primary)]"
-              >
-                <div className="flex items-start gap-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-azure-soft)] text-[var(--accent-azure)]">
-                    <Wand2 className="h-4 w-4" />
-                  </span>
-                  <div>
-                    <div className="text-xs font-semibold">Эндшпиль дня (Рети / Лусена / Филидор)</div>
-                    <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-                      Пройдено {trainingProfile.completedStudyIds.length} из 48 · с доигрыванием vs SF 19
-                    </div>
-                  </div>
-                </div>
-                <ArrowRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onNavigate('scouting')}
-                className="cf-elevated flex items-center justify-between gap-3 p-3.5 text-left transition hover:border-[var(--accent-primary)]"
-              >
-                <div className="flex items-start gap-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]">
-                    <Target className="h-4 w-4" />
-                  </span>
-                  <div>
-                    <div className="text-xs font-semibold">Скаутинг и спарринг с двойником</div>
-                    <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-                      Изучите Style DNA соперника и отработайте анти-дебют
-                    </div>
-                  </div>
-                </div>
-                <ArrowRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
-              </button>
-            </div>
-          </section>
-
-          {/* Recent Library Games */}
-          <section className="cf-card space-y-3 p-5">
-            <div className="flex items-center justify-between">
-              <h2 className="flex items-center gap-2 text-sm font-semibold">
-                <LineChart className="h-4 w-4 text-[var(--accent-primary)]" /> Недавние партии в библиотеке
-              </h2>
               <button
                 type="button"
                 onClick={() => onNavigate('analyze')}
-                className="cf-btn cf-btn-ghost px-2 py-1 text-xs"
+                className="cf-btn cf-btn-ghost cf-btn-compact text-xs text-[var(--text-secondary)]"
               >
-                Открыть все ({games.length})
+                Все ({games.length})
               </button>
             </div>
+          </div>
 
-            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-              {games.slice(0, 4).map((g) => (
-                <button
-                  key={g.id}
-                  type="button"
-                  onClick={() => {
-                    onSelectGame(g.id);
-                    onNavigate('analyze');
-                  }}
-                  className="cf-elevated flex items-center justify-between gap-2 p-3 text-left transition hover:border-[var(--accent-primary)]"
-                >
-                  <div className="min-w-0">
-                    <div className="truncate text-xs font-semibold">{g.title}</div>
-                    <div className="mt-0.5 flex items-center gap-2 text-[11px] text-[var(--text-muted)]">
-                      <span className="font-mono font-bold text-[var(--text-secondary)]">{g.result}</span>
-                      {g.eco && <span className="font-mono text-[var(--accent-primary)]">{g.eco.code}</span>}
-                      <span>{Math.max(0, Math.ceil((g.mainlineIds.length - 1) / 2))} ход.</span>
-                    </div>
+          <div className="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
+            {games.slice(0, 5).map((g) => (
+              <button
+                key={g.id}
+                type="button"
+                onClick={() => {
+                  onSelectGame(g.id);
+                  onNavigate('analyze');
+                }}
+                className="flex min-h-[54px] w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition hover:bg-[var(--bg-elevated)] sm:px-5"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[13px] font-semibold text-[var(--text-primary)]">
+                    {g.title}
                   </div>
-                  {g.analyzed ? (
-                    <span className="flex shrink-0 items-center gap-1 rounded bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-400">
-                      <CheckCircle2 className="h-3 w-3" /> {g.whiteAccuracy}%
+                  <div className="mt-0.5 flex items-center gap-2.5 text-[11.5px] text-[var(--text-muted)]">
+                    <span className="cf-num font-mono font-bold text-[var(--text-secondary)]">
+                      {g.result}
                     </span>
-                  ) : (
-                    <span className="shrink-0 text-[10px] text-[var(--text-muted)]">Открыть →</span>
-                  )}
-                </button>
-              ))}
-            </div>
-          </section>
-        </div>
+                    {g.eco && (
+                      <span className="font-mono font-semibold text-[var(--accent-primary)]">
+                        {g.eco.code}
+                      </span>
+                    )}
+                    <span className="cf-num">
+                      {Math.max(0, Math.ceil((g.mainlineIds.length - 1) / 2))} ход.
+                    </span>
+                  </div>
+                </div>
+
+                {g.analyzed ? (
+                  <span className="cf-num flex shrink-0 items-center gap-1 rounded-lg bg-[var(--accent-emerald-soft)] px-2 py-1 font-mono text-[11px] font-bold text-[var(--accent-emerald)]">
+                    <CheckCircle2 className="h-3 w-3" />
+                    {g.whiteAccuracy}%
+                  </span>
+                ) : (
+                  <span className="shrink-0 text-xs font-medium text-[var(--text-muted)]">
+                    Анализ →
+                  </span>
+                )}
+              </button>
+            ))}
+
+            {games.length === 0 && (
+              <div className="px-4 py-6 text-center text-xs text-[var(--text-muted)]">
+                Импортируйте PGN-файл или партии с Lichess / Chess.com для разбора в Stockfish 19.
+              </div>
+            )}
+          </div>
+        </section>
       </div>
     </div>
   );

@@ -9,7 +9,7 @@ import {
   Lightbulb,
   Loader2,
   RotateCcw,
-  Sparkles,
+  Swords,
   Target,
   Undo2,
 } from 'lucide-react';
@@ -747,7 +747,7 @@ export const AntiOpeningDrill: React.FC<AntiOpeningDrillProps> = ({
 
           {/* Stockfish + Opponent Book Hint Recommendations */}
           {showHint && !completed && turn === userColor && (
-            <div className="space-y-2 rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--bg-primary)]/80 p-3">
+            <div className="space-y-2 rounded-xl border border-[var(--accent-primary)] bg-[var(--bg-primary)] p-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-primary)]">
                   <Lightbulb className="h-3.5 w-3.5" /> Рекомендации Stockfish против книги {profile.name}
@@ -770,7 +770,7 @@ export const AntiOpeningDrill: React.FC<AntiOpeningDrillProps> = ({
                         type="button"
                         disabled={isCheckingMove || isOpponentThinking}
                         onClick={() => handleUserMove(cand.from, cand.to, cand.promotion)}
-                        className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-2 text-left text-xs transition hover:border-[var(--accent-primary)]/60"
+                        className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-2 text-left text-xs transition hover:border-[var(--accent-primary)]"
                       >
                         <div className="flex items-center gap-2">
                           <span
@@ -801,7 +801,7 @@ export const AntiOpeningDrill: React.FC<AntiOpeningDrillProps> = ({
           )}
 
           {/* Played branch + Clean ECO reference */}
-          <div className="space-y-2 rounded-xl bg-[var(--bg-primary)]/60 p-3">
+          <div className="space-y-2 rounded-xl bg-[var(--bg-primary)] p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                 Разыгранная ветка
@@ -937,7 +937,7 @@ export const AntiOpeningDrill: React.FC<AntiOpeningDrillProps> = ({
             onClick={() => onStartSparringFromPosition(fen, userColor)}
             className="cf-btn cf-btn-primary ml-auto text-xs"
           >
-            <Sparkles className="h-3.5 w-3.5" /> Доиграть с двойником
+            <Swords className="h-3.5 w-3.5" /> Доиграть с двойником
           </button>
         </div>
       </div>

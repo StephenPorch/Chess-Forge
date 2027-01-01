@@ -160,7 +160,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({ open, onClose, onImpor
         <button
           type="button"
           onClick={() => { setTab('text'); setError(null); }}
-          className={`flex items-center justify-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold transition ${
+          className={`flex min-h-[42px] items-center justify-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold transition lg:min-h-[36px] ${
             tab === 'text' ? 'bg-[var(--bg-surface)] text-[var(--accent-primary)] shadow-sm' : 'text-[var(--text-muted)]'
           }`}
         >
@@ -170,7 +170,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({ open, onClose, onImpor
         <button
           type="button"
           onClick={() => { setTab('file'); setError(null); }}
-          className={`flex items-center justify-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold transition ${
+          className={`flex min-h-[42px] items-center justify-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold transition lg:min-h-[36px] ${
             tab === 'file' ? 'bg-[var(--bg-surface)] text-[var(--accent-primary)] shadow-sm' : 'text-[var(--text-muted)]'
           }`}
         >
@@ -180,7 +180,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({ open, onClose, onImpor
         <button
           type="button"
           onClick={() => { setTab('online'); setError(null); }}
-          className={`flex items-center justify-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold transition ${
+          className={`flex min-h-[42px] items-center justify-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold transition lg:min-h-[36px] ${
             tab === 'online' ? 'bg-[var(--bg-surface)] text-[var(--accent-primary)] shadow-sm' : 'text-[var(--text-muted)]'
           }`}
         >
@@ -285,7 +285,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({ open, onClose, onImpor
                   ? 'Например: DrNykterstein или lichess.org/@/...'
                   : 'Например: Hikaru или chess.com/member/...'
               }
-              className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 text-sm outline-none focus:border-[var(--accent-primary)]"
+              className="min-h-[44px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 text-sm outline-none focus:border-[var(--accent-primary)] lg:min-h-[38px]"
               required
             />
           </div>
@@ -298,7 +298,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({ open, onClose, onImpor
               <select
                 value={maxGames}
                 onChange={(e) => setMaxGames(Number(e.target.value))}
-                className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 text-sm"
+                className="min-h-[44px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 text-sm lg:min-h-[38px]"
               >
                 <option value={10}>Последние 10</option>
                 <option value={20}>Последние 20</option>
@@ -313,7 +313,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({ open, onClose, onImpor
               <select
                 value={perfType}
                 onChange={(e) => setPerfType(e.target.value)}
-                className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 text-sm"
+                className="min-h-[44px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 text-sm lg:min-h-[38px]"
               >
                 <option value="blitz,rapid,classical">Блиц + Рапид + Классика</option>
                 <option value="rapid,classical">Только Рапид и Классика</option>
@@ -341,14 +341,14 @@ export const ImportModal: React.FC<ImportModalProps> = ({ open, onClose, onImpor
       )}
 
       {error && (
-        <div className="mt-3 flex items-start gap-2 rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-400">
+        <div className="mt-3 flex items-start gap-2 rounded-xl border border-[var(--accent-crimson)] bg-[var(--accent-crimson-soft)] p-3 text-xs text-[var(--accent-crimson)]">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {status && (
-        <div className="mt-3 flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-400">
+        <div className="mt-3 flex items-center gap-2 rounded-xl border border-[var(--accent-emerald)] bg-[var(--accent-emerald-soft)] p-3 text-xs text-[var(--accent-emerald)]">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span>{status}</span>
         </div>
