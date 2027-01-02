@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
-import { ArrowRight, CheckCircle2, Eraser, RotateCcw, Trash2, AlertCircle } from 'lucide-react';
+import { ArrowRight, CheckCircle2, ChevronDown, Eraser, RotateCcw, Trash2, AlertCircle } from 'lucide-react';
 import type { Color, GameRecord, PieceSymbol, Square, UserPreferences } from '../types/chess';
 import { createEmptyGame } from '../chess/pgnParser';
 import { ChessPieceSvg } from '../components/ChessPieceSvg';
@@ -76,6 +76,7 @@ export const BoardEditorPage: React.FC<BoardEditorPageProps> = ({ onOpenInAnalyz
   const [castling, setCastling] = useState({ K: true, Q: true, k: true, q: true });
   const [brush, setBrush] = useState<Brush>({ color: 'w', type: 'q' });
   const [fenInput, setFenInput] = useState('');
+  const paramsRef = useRef<HTMLDivElement>(null);
 
   const fen = useMemo(() => gridToFen(grid, turn, castling), [grid, turn, castling]);
 
@@ -152,10 +153,10 @@ export const BoardEditorPage: React.FC<BoardEditorPageProps> = ({ onOpenInAnalyz
   };
 
   return (
-    <div className="mx-auto grid w-full max-w-5xl grid-cols-1 gap-4 px-2.5 py-3 sm:gap-5 sm:p-4 lg:grid-cols-[minmax(0,520px)_1fr] lg:p-6">
-      {/* Editor Board */}
-      <div className="min-w-0 space-y-3">
-        <div className="aspect-square w-full overflow-hidden rounded-xl border border-[var(--border-strong)] shadow-2xl select-none">
+    <div className="mx-auto grid w-full max-w-5xl grid-cols-1 gap-4 px-2.5 py-2 sm:gap-5 sm:p-4 lg:grid-cols-[minmax(0,520px)_1fr] lg:p-6">
+      {/* Editor Board (first screen on mobile includes quick piece palette + presets + CTA) */}
+      <div className="cf-mobile-stage flex min-w-0 flex-col space-y-2 lg:space-y-3">
+        <div className="mx-auto aspect-square w-full max-w-[340px] overflow-hidden rounded-xl border border-[var(--border-strong)] shadow-2xl select-none lg:max-w-none">
           <div className="grid h-full w-full grid-cols-8 grid-rows-8">
             {Array.from({ length: 8 }).map((_, r) =>
               Array.from({ length: 8 }).map((__, c) => {
@@ -197,7 +198,8 @@ export const BoardEditorPage: React.FC<BoardEditorPageProps> = ({ onOpenInAnalyz
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        {/* Desktop preset row */}
+        <div className="hidden grid-cols-3 gap-2 lg:grid">
           <button
             type="button"
             onClick={() =>
@@ -210,7 +212,7 @@ export const BoardEditorPage: React.FC<BoardEditorPageProps> = ({ onOpenInAnalyz
             }
             className="cf-btn text-xs"
           >
-            <RotateCcw className="h-3.5 w-3.5" /> Начальная
+            <RotateCcw className="h-3.5 w-3.5 shrink-0" /> Начальная
           </button>
           <button
             type="button"
@@ -224,56 +226,153 @@ export const BoardEditorPage: React.FC<BoardEditorPageProps> = ({ onOpenInAnalyz
             onClick={() => applyPreset('8/8/8/8/8/8/8/8 w - - 0 1')}
             className="cf-btn text-xs"
           >
-            <Trash2 className="h-3.5 w-3.5" /> Очистить
+            <Trash2 className="h-3.5 w-3.5 shrink-0" /> Очистить
           </button>
         </div>
-      </div>
 
-      {/* Palette & Parameters */}
-      <div className="cf-card flex flex-col gap-4 p-4">
-        <div>
-          <h1 className="font-display text-xl font-semibold">Редактор позиции</h1>
-          <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-            Выберите фигуру и нажимайте на клетки доски. Повторное нажатие той же фигурой убирает её.
-          </p>
-        </div>
-
-        {(['w', 'b'] as Color[]).map((col) => (
-          <div key={col}>
-            <div className="mb-1.5 text-xs font-medium text-[var(--text-secondary)]">
-              {col === 'w' ? 'Белые фигуры' : 'Чёрные фигуры'}
-            </div>
-            <div className="grid grid-cols-6 gap-1.5">
+        {/* Mobile Quick Piece Palette + Balanced Controls (all fit above dock on 390x780) */}
+        <div className="space-y-2 lg:hidden">
+          {(['w', 'b'] as Color[]).map((col) => (
+            <div key={col} className="grid grid-cols-6 gap-1.5">
               {PIECES.map((type) => {
                 const active = brush !== 'erase' && brush.color === col && brush.type === type;
                 return (
                   <button
                     key={type}
                     type="button"
+                    aria-label={`${col === 'w' ? 'Белая' : 'Чёрная'} фигура ${type.toUpperCase()}`}
+                    aria-pressed={active}
                     onClick={() => setBrush({ color: col, type })}
-                    className={`flex h-12 items-center justify-center rounded-xl border transition ${
+                    className={`flex h-10 items-center justify-center rounded-xl border transition ${
                       active
                         ? 'border-[var(--accent-primary)] bg-[var(--accent-primary-soft)]'
-                        : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] hover:border-[var(--border-strong)]'
+                        : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)]'
                     }`}
                   >
-                    <ChessPieceSvg color={col} type={type} className="h-9 w-9" />
+                    <ChessPieceSvg color={col} type={type} className="h-8 w-8" />
                   </button>
                 );
               })}
             </div>
+          ))}
+
+          <div className="grid grid-cols-4 gap-1.5">
+            <button
+              type="button"
+              aria-pressed={brush === 'erase'}
+              onClick={() => setBrush('erase')}
+              className={`cf-btn gap-1 px-1.5 text-xs ${brush === 'erase' ? 'cf-chip-active' : ''}`}
+            >
+              <Eraser className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">Ластик</span>
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                applyPreset('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', {
+                  K: true,
+                  Q: true,
+                  k: true,
+                  q: true,
+                })
+              }
+              className="cf-btn gap-1 px-1.5 text-xs"
+            >
+              <RotateCcw className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">Старт</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => applyPreset('4k3/8/8/8/8/8/4P3/4K3 w - - 0 1')}
+              className="cf-btn px-1.5 text-xs"
+            >
+              <span className="truncate">Кр+П</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => applyPreset('8/8/8/8/8/8/8/8 w - - 0 1')}
+              className="cf-btn gap-1 px-1.5 text-xs"
+            >
+              <Trash2 className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">Пусто</span>
+            </button>
           </div>
-        ))}
 
-        <button
-          type="button"
-          onClick={() => setBrush('erase')}
-          className={`cf-btn w-full ${brush === 'erase' ? 'cf-chip-active' : ''}`}
-        >
-          <Eraser className="h-4 w-4" /> Ластик (удалять фигуры)
-        </button>
+          {!validation.ok && (
+            <div className="flex items-center gap-2 rounded-xl border border-[var(--accent-crimson)] bg-[var(--accent-crimson-soft)] px-3 py-2 text-xs text-[var(--text-primary)]">
+              <AlertCircle className="h-4 w-4 shrink-0 text-[var(--accent-crimson)]" />
+              <span className="truncate">{validation.reason}</span>
+            </div>
+          )}
 
-        <div className="grid grid-cols-1 gap-3 border-t border-[var(--border-subtle)] pt-3 sm:grid-cols-2">
+          <button
+            type="button"
+            disabled={!validation.ok}
+            onClick={() => onOpenInAnalyzer(createEmptyGame(fen, 'Позиция из редактора'))}
+            className="cf-btn cf-btn-primary w-full text-xs"
+          >
+            <span>Открыть в Анализе со Stockfish</span>
+            <ArrowRight className="h-4 w-4 shrink-0" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => paramsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            className="mt-auto flex w-full items-center justify-center gap-1 pt-1 text-xs font-medium text-[var(--text-muted)] transition hover:text-[var(--text-primary)]"
+          >
+            <span>Очередь хода, рокировка и FEN</span>
+            <ChevronDown className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+
+      {/* Palette (Desktop) & Parameters (All) */}
+      <div ref={paramsRef} className="cf-card flex scroll-mt-14 flex-col gap-4 p-4">
+        <div className="hidden lg:block">
+          <h1 className="font-display text-xl font-semibold">Редактор позиции</h1>
+          <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+            Выберите фигуру и нажимайте на клетки доски. Повторное нажатие той же фигурой убирает её.
+          </p>
+        </div>
+
+        <div className="hidden space-y-4 lg:block">
+          {(['w', 'b'] as Color[]).map((col) => (
+            <div key={col}>
+              <div className="mb-1.5 text-xs font-medium text-[var(--text-secondary)]">
+                {col === 'w' ? 'Белые фигуры' : 'Чёрные фигуры'}
+              </div>
+              <div className="grid grid-cols-6 gap-1.5">
+                {PIECES.map((type) => {
+                  const active = brush !== 'erase' && brush.color === col && brush.type === type;
+                  return (
+                    <button
+                      key={type}
+                      type="button"
+                      onClick={() => setBrush({ color: col, type })}
+                      className={`flex h-12 items-center justify-center rounded-xl border transition ${
+                        active
+                          ? 'border-[var(--accent-primary)] bg-[var(--accent-primary-soft)]'
+                          : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] hover:border-[var(--border-strong)]'
+                      }`}
+                    >
+                      <ChessPieceSvg color={col} type={type} className="h-9 w-9" />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+
+          <button
+            type="button"
+            onClick={() => setBrush('erase')}
+            className={`cf-btn w-full ${brush === 'erase' ? 'cf-chip-active' : ''}`}
+          >
+            <Eraser className="h-4 w-4" /> Ластик (удалять фигуры)
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:border-t lg:border-[var(--border-subtle)] lg:pt-3">
           <div>
             <div className="mb-1 text-xs font-medium text-[var(--text-secondary)]">Очередь хода</div>
             <div className="flex gap-1.5">

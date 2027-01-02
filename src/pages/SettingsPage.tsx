@@ -3,6 +3,7 @@ import {
   Bot,
   Check,
   CheckCircle2,
+  ChevronDown,
   Download,
   HardDriveDownload,
   KeyRound,
@@ -84,6 +85,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   onImportSnapshot,
 }) => {
   const fileRef = useRef<HTMLInputElement>(null);
+  const engineSectionRef = useRef<HTMLElement>(null);
   const llmAbortRef = useRef<AbortController | null>(null);
   const cacheAbortRef = useRef<AbortController | null>(null);
   const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
@@ -287,177 +289,195 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   };
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-5 px-3.5 py-4 lg:px-6 lg:py-6">
-      <section className="cf-card space-y-5 p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="font-display text-xl font-semibold tracking-tight">Оформление и доска</h1>
-          <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[var(--text-secondary)]">
-            <input
-              type="checkbox"
-              checked={pairBoardWithPalette}
-              onChange={(e) => setPairBoardWithPalette(e.target.checked)}
-              className="h-4 w-4 rounded"
-            />
-            <span>Менять доску в пару к палитре</span>
-          </label>
-        </div>
-
-        {/* 3 Switchable UI Palettes */}
-        <div>
-          <div className="mb-2 text-xs font-semibold text-[var(--text-secondary)]">
-            Палитра интерфейса
+    <div className="mx-auto w-full max-w-4xl space-y-4 px-3 py-2.5 sm:space-y-5 sm:px-4 sm:py-4 lg:px-6 lg:py-6">
+      <div className="cf-mobile-stage flex flex-col gap-2 lg:block">
+        <section className="cf-card space-y-3 p-3.5 sm:space-y-5 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h1 className="font-display text-lg font-semibold tracking-tight sm:text-xl">Оформление и доска</h1>
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[var(--text-secondary)]">
+              <input
+                type="checkbox"
+                checked={pairBoardWithPalette}
+                onChange={(e) => setPairBoardWithPalette(e.target.checked)}
+                className="h-4 w-4 rounded"
+              />
+              <span>Парная доска</span>
+            </label>
           </div>
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-            {UI_PALETTES.map((pal) => {
-              const selected = activePalette === pal.id;
-              return (
-                <button
-                  key={pal.id}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => handleSelectPalette(pal.id, pal.pairedBoard)}
-                  className={`flex flex-col gap-2.5 rounded-2xl p-3 text-left transition ${
-                    selected
-                      ? 'bg-[var(--accent-primary-soft)] ring-2 ring-[var(--accent-primary)]'
-                      : 'bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)]'
-                  }`}
-                >
-                  {/* Miniature palette preview */}
-                  <div
-                    className="flex h-12 w-full items-center justify-between rounded-xl px-3"
-                    style={{ backgroundColor: pal.darkBg }}
+
+          {/* 3 Switchable UI Palettes */}
+          <div>
+            <div className="mb-1.5 text-xs font-semibold text-[var(--text-secondary)] sm:mb-2">
+              Палитра интерфейса
+            </div>
+            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3 sm:gap-2.5">
+              {UI_PALETTES.map((pal) => {
+                const selected = activePalette === pal.id;
+                return (
+                  <button
+                    key={pal.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => handleSelectPalette(pal.id, pal.pairedBoard)}
+                    className={`flex flex-col gap-1.5 rounded-2xl p-2 text-left transition sm:gap-2.5 sm:p-3 ${
+                      selected
+                        ? 'bg-[var(--accent-primary-soft)] ring-2 ring-[var(--accent-primary)]'
+                        : 'bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)]'
+                    }`}
                   >
-                    <div className="flex items-center gap-1.5">
+                    {/* Miniature palette preview */}
+                    <div
+                      className="flex h-7 w-full items-center justify-between rounded-lg px-2.5 sm:h-11 sm:rounded-xl sm:px-3"
+                      style={{ backgroundColor: pal.darkBg }}
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className="h-3.5 w-3.5 rounded sm:h-5 sm:w-5 sm:rounded-md"
+                          style={{ backgroundColor: pal.darkSurface }}
+                        />
+                        <span
+                          className="h-2 w-10 rounded-full sm:h-2.5"
+                          style={{ backgroundColor: pal.darkAccent }}
+                        />
+                      </div>
                       <span
-                        className="h-5 w-5 rounded-md"
-                        style={{ backgroundColor: pal.darkSurface }}
-                      />
-                      <span
-                        className="h-2.5 w-10 rounded-full"
-                        style={{ backgroundColor: pal.darkAccent }}
+                        className="h-3.5 w-3.5 rounded-full border border-black/20 sm:h-5 sm:w-5"
+                        style={{ backgroundColor: pal.lightBg }}
+                        title="Светлый режим"
                       />
                     </div>
-                    <span
-                      className="h-5 w-5 rounded-full border border-black/20"
-                      style={{ backgroundColor: pal.lightBg }}
-                      title="Светлый режим"
-                    />
-                  </div>
 
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div
-                        className={`text-sm font-bold leading-tight ${
-                          pal.id === 'obsidian' ? 'font-serif' : ''
-                        }`}
-                      >
-                        {pal.name}
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`text-sm font-bold leading-tight ${
+                              pal.id === 'obsidian' ? 'font-serif' : ''
+                            }`}
+                          >
+                            {pal.name}
+                          </span>
+                          <span className="rounded bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
+                            {BOARD_LABEL[pal.pairedBoard]}
+                          </span>
+                        </div>
+                        <div className="mt-0.5 truncate text-[11px] leading-snug text-[var(--text-muted)]">
+                          {pal.subtitle}
+                        </div>
                       </div>
-                      <div className="mt-0.5 text-[11px] leading-snug text-[var(--text-muted)]">
-                        {pal.subtitle}
-                      </div>
+                      {selected && (
+                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]">
+                          <Check className="h-3 w-3 stroke-[3]" />
+                        </span>
+                      )}
                     </div>
-                    {selected && (
-                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]">
-                        <Check className="h-3 w-3 stroke-[3]" />
-                      </span>
-                    )}
-                  </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
-                  <div className="text-[11px] font-medium text-[var(--text-secondary)]">
-                    Парная доска: {BOARD_LABEL[pal.pairedBoard]}
-                  </div>
+          {/* Color Scheme */}
+          <div>
+            <div className="mb-1.5 text-xs font-semibold text-[var(--text-secondary)] sm:mb-2">
+              Режим освещения
+            </div>
+            <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+              {(
+                [
+                  { id: 'dark', label: 'Тёмная', title: 'Тёмная тема', icon: Moon },
+                  { id: 'light', label: 'Светлая', title: 'Светлая тема', icon: Sun },
+                  {
+                    id: 'system',
+                    label: 'Авто',
+                    title: systemIsDark ? 'Авто по системе (сейчас тёмная)' : 'Авто по системе (сейчас светлая)',
+                    icon: Monitor,
+                  },
+                ] as Array<{ id: ThemePreference; label: string; title: string; icon: React.FC<{ className?: string }> }>
+              ).map(({ id, label, title, icon: Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  title={title}
+                  aria-pressed={prefs.theme === id}
+                  onClick={() => onChangePrefs({ ...prefs, theme: id })}
+                  className={`cf-btn gap-1.5 px-2 text-xs ${prefs.theme === id ? 'cf-chip-active' : ''}`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span className="truncate">{label}</span>
                 </button>
-              );
-            })}
+              ))}
+            </div>
           </div>
-        </div>
 
-        {/* Color Scheme */}
-        <div>
-          <div className="mb-2 text-xs font-semibold text-[var(--text-secondary)]">
-            Режим освещения
+          {/* Independent Board Theme */}
+          <div>
+            <div className="mb-1.5 text-xs font-semibold text-[var(--text-secondary)] sm:mb-2">
+              Пресет доски (независимо от палитры)
+            </div>
+            <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+              {BOARD_OPTIONS.map((b) => (
+                <button
+                  key={b.id}
+                  type="button"
+                  aria-pressed={prefs.boardTheme === b.id}
+                  onClick={() => onChangePrefs({ ...prefs, boardTheme: b.id })}
+                  className={`cf-btn justify-center gap-1.5 px-2 text-xs sm:justify-start sm:gap-2.5 sm:px-3 ${prefs.boardTheme === b.id ? 'cf-chip-active' : ''}`}
+                >
+                  <span className="grid h-4 w-4 shrink-0 grid-cols-2 overflow-hidden rounded border border-black/25 sm:h-5 sm:w-5">
+                    <span style={{ background: b.light }} />
+                    <span style={{ background: b.dark }} />
+                    <span style={{ background: b.dark }} />
+                    <span style={{ background: b.light }} />
+                  </span>
+                  <span className="truncate">{b.label}</span>
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="grid grid-cols-3 gap-2">
-            {(
-              [
-                { id: 'dark', label: 'Тёмная', icon: Moon },
-                { id: 'light', label: 'Светлая', icon: Sun },
-                {
-                  id: 'system',
-                  label: systemIsDark ? 'Авто (тёмн.)' : 'Авто (светл.)',
-                  icon: Monitor,
-                },
-              ] as Array<{ id: ThemePreference; label: string; icon: React.FC<{ className?: string }> }>
-            ).map(({ id, label, icon: Icon }) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={prefs.theme === id}
-                onClick={() => onChangePrefs({ ...prefs, theme: id })}
-                className={`cf-btn text-xs ${prefs.theme === id ? 'cf-chip-active' : ''}`}
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span className="truncate">{label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
 
-        {/* Independent Board Theme */}
-        <div>
-          <div className="mb-2 text-xs font-semibold text-[var(--text-secondary)]">
-            Пресет доски (независимо от палитры)
+          {/* Notation */}
+          <div>
+            <div className="mb-1.5 text-xs font-semibold text-[var(--text-secondary)] sm:mb-2">
+              Нотация ходов
+            </div>
+            <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+              {(
+                [
+                  { id: 'figurine', label: '♘f3 Фиг.', fullLabel: 'Фигурная ♘f3' },
+                  { id: 'ru', label: 'Кf3 Рус.', fullLabel: 'Русская Кf3' },
+                  { id: 'en', label: 'Nf3 Англ.', fullLabel: 'Английская Nf3' },
+                ] as Array<{ id: NotationMode; label: string; fullLabel: string }>
+              ).map((n) => (
+                <button
+                  key={n.id}
+                  type="button"
+                  title={n.fullLabel}
+                  aria-pressed={prefs.notation === n.id}
+                  onClick={() => onChangePrefs({ ...prefs, notation: n.id })}
+                  className={`font-chess cf-btn px-2 text-xs ${prefs.notation === n.id ? 'cf-chip-active' : ''}`}
+                >
+                  <span className="truncate sm:hidden">{n.label}</span>
+                  <span className="hidden truncate sm:inline">{n.fullLabel}</span>
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="grid grid-cols-3 gap-2">
-            {BOARD_OPTIONS.map((b) => (
-              <button
-                key={b.id}
-                type="button"
-                aria-pressed={prefs.boardTheme === b.id}
-                onClick={() => onChangePrefs({ ...prefs, boardTheme: b.id })}
-                className={`cf-btn justify-start gap-2.5 text-xs ${prefs.boardTheme === b.id ? 'cf-chip-active' : ''}`}
-              >
-                <span className="grid h-5 w-5 shrink-0 grid-cols-2 overflow-hidden rounded border border-black/25">
-                  <span style={{ background: b.light }} />
-                  <span style={{ background: b.dark }} />
-                  <span style={{ background: b.dark }} />
-                  <span style={{ background: b.light }} />
-                </span>
-                <span className="truncate">{b.label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
+        </section>
 
-        {/* Notation */}
-        <div>
-          <div className="mb-2 text-xs font-semibold text-[var(--text-secondary)]">
-            Нотация ходов
-          </div>
-          <div className="grid grid-cols-3 gap-2">
-            {(
-              [
-                { id: 'figurine', label: 'Фигурная ♘f3' },
-                { id: 'ru', label: 'Русская Кf3' },
-                { id: 'en', label: 'Английская Nf3' },
-              ] as Array<{ id: NotationMode; label: string }>
-            ).map((n) => (
-              <button
-                key={n.id}
-                type="button"
-                aria-pressed={prefs.notation === n.id}
-                onClick={() => onChangePrefs({ ...prefs, notation: n.id })}
-                className={`font-chess cf-btn text-xs ${prefs.notation === n.id ? 'cf-chip-active' : ''}`}
-              >
-                <span className="truncate">{n.label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      </section>
+        <button
+          type="button"
+          onClick={() =>
+            engineSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+          }
+          className="mt-auto flex w-full items-center justify-center gap-1 pt-1 text-xs font-medium text-[var(--text-muted)] transition hover:text-[var(--text-primary)] lg:hidden"
+        >
+          <span>Stockfish 19, ИИ-тренер и бэкапы</span>
+          <ChevronDown className="h-3.5 w-3.5" />
+        </button>
+      </div>
 
-      <section className="cf-card space-y-4 p-4 sm:p-5">
+      <section ref={engineSectionRef} className="cf-card scroll-mt-14 space-y-4 p-4 sm:p-5">
         <h2 className="text-base font-bold">Движок Stockfish 19 и уровень</h2>
 
         <div>

@@ -908,14 +908,15 @@ export const AntiOpeningDrill: React.FC<AntiOpeningDrillProps> = ({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)] pt-3">
+        <div className="grid grid-cols-2 gap-1.5 border-t border-[var(--border-subtle)] pt-3 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
           <button
             type="button"
             onClick={() => setShowHint((v) => !v)}
             disabled={completed || turn !== userColor}
-            className={`cf-btn text-xs ${showHint ? 'cf-chip-active' : ''}`}
+            className={`cf-btn px-2 text-xs ${showHint ? 'cf-chip-active' : ''}`}
           >
-            <Lightbulb className="h-3.5 w-3.5" /> Подсказка SF
+            <Lightbulb className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">Подсказка SF</span>
           </button>
           <button
             type="button"
@@ -923,39 +924,44 @@ export const AntiOpeningDrill: React.FC<AntiOpeningDrillProps> = ({
             onClick={hangingCheck.toggle}
             disabled={completed}
             title="Проверить фигуры под угрозой (подсказка на текущий ход)"
-            className={`cf-btn text-xs ${hangingCheck.active ? 'cf-chip-active' : ''}`}
+            className={`cf-btn px-2 text-xs ${hangingCheck.active ? 'cf-chip-active' : ''}`}
           >
-            <ShieldAlert className="h-3.5 w-3.5" /> {hangingCheck.buttonLabel}
+            <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">{hangingCheck.buttonLabel}</span>
           </button>
           <button
             type="button"
             onClick={handleUndo}
             disabled={!canUndo || isCheckingMove}
-            className="cf-btn text-xs"
+            className="cf-btn px-2 text-xs"
             title="Вернуть последний ход и попробовать другой вариант"
           >
-            <Undo2 className="h-3.5 w-3.5" /> Назад
+            <Undo2 className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">Назад</span>
+          </button>
+          <button type="button" onClick={resetDrill} className="cf-btn px-2 text-xs">
+            <RotateCcw className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">Сначала</span>
           </button>
           {canJumpToEco && (
             <button
               type="button"
               onClick={jumpToEcoPosition}
               disabled={isCheckingMove || isOpponentThinking}
-              className="cf-btn text-xs"
+              className="cf-btn col-span-2 px-2 text-xs sm:col-span-1"
               title={`Перейти сразу к позиции ${line.ecoCode}`}
             >
-              <FastForward className="h-3.5 w-3.5" /> К {line.ecoCode}
+              <FastForward className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">К позиции {line.ecoCode}</span>
             </button>
           )}
-          <button type="button" onClick={resetDrill} className="cf-btn text-xs">
-            <RotateCcw className="h-3.5 w-3.5" /> Сначала
-          </button>
           <button
             type="button"
             onClick={() => onStartSparringFromPosition(fen, userColor)}
-            className="cf-btn cf-btn-primary ml-auto text-xs"
+            className="cf-btn cf-btn-primary col-span-2 text-xs sm:ml-auto sm:w-auto"
           >
-            <Swords className="h-3.5 w-3.5" /> Доиграть с двойником
+            <Swords className="h-3.5 w-3.5 shrink-0" />
+            <span>Доиграть с двойником</span>
           </button>
         </div>
       </div>

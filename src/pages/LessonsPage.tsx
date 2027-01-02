@@ -293,69 +293,111 @@ export const LessonsPage: React.FC<LessonsPageProps> = ({
             onMove={handleStepMove}
           />
 
-          {/* Responsive controls: single row on desktop, wraps cleanly on narrow mobile */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                disabled={stepIdx <= 0}
-                onClick={() => setStepIdx((i) => Math.max(0, i - 1))}
-                className="cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs"
-              >
-                <ArrowLeft className="h-3.5 w-3.5 shrink-0" /> Назад
-              </button>
-              <button
-                type="button"
-                aria-pressed={hangingCheck.active}
-                onClick={hangingCheck.toggle}
-                title="Проверить фигуры под угрозой (подсказка на текущую позицию)"
-                className={`cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs ${hangingCheck.active ? 'cf-chip-active' : ''}`}
-              >
-                <ShieldAlert className="h-3.5 w-3.5 shrink-0" /> {hangingCheck.buttonLabel}
-              </button>
-              {activeStep?.quiz && (
-                <>
-                  <button
-                    type="button"
-                    disabled={quizState === 'passed'}
-                    onClick={() => setShowHint(true)}
-                    className="cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs"
-                  >
-                    <Lightbulb className="h-3.5 w-3.5 shrink-0" /> Подсказка
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFen(activeStep.fen);
-                      setLastMove(undefined);
-                      setQuizState('idle');
-                      setShowHint(false);
-                      hangingCheck.reset();
-                    }}
-                    className={`cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs ${
-                      quizState === 'wrong' ? 'cf-btn-primary' : ''
-                    }`}
-                  >
-                    <RotateCcw className="h-3.5 w-3.5 shrink-0" /> Сброс
-                  </button>
-                </>
-              )}
+          {/* Balanced grid controls on mobile, single row on desktop */}
+          {activeStep?.quiz ? (
+            <div className="space-y-1.5 lg:flex lg:items-center lg:justify-between lg:gap-2 lg:space-y-0">
+              <div className="grid grid-cols-3 gap-1.5 lg:contents">
+                <button
+                  type="button"
+                  aria-pressed={hangingCheck.active}
+                  onClick={hangingCheck.toggle}
+                  title="Проверить фигуры под угрозой (подсказка на текущую позицию)"
+                  className={`cf-btn gap-1 whitespace-nowrap px-1.5 py-1.5 text-xs lg:px-2.5 ${hangingCheck.active ? 'cf-chip-active' : ''}`}
+                >
+                  <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{hangingCheck.buttonLabel}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={quizState === 'passed'}
+                  onClick={() => setShowHint(true)}
+                  className="cf-btn gap-1 whitespace-nowrap px-1.5 py-1.5 text-xs lg:px-2.5"
+                >
+                  <Lightbulb className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Подсказка</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFen(activeStep.fen);
+                    setLastMove(undefined);
+                    setQuizState('idle');
+                    setShowHint(false);
+                    hangingCheck.reset();
+                  }}
+                  className={`cf-btn gap-1 whitespace-nowrap px-1.5 py-1.5 text-xs lg:px-2.5 ${
+                    quizState === 'wrong' ? 'cf-btn-primary' : ''
+                  }`}
+                >
+                  <RotateCcw className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Сброс</span>
+                </button>
+              </div>
+              <div className="grid grid-cols-[1fr_1.5fr] gap-1.5 lg:ml-auto lg:flex lg:items-center">
+                <button
+                  type="button"
+                  disabled={stepIdx <= 0}
+                  onClick={() => setStepIdx((i) => Math.max(0, i - 1))}
+                  className="cf-btn gap-1 whitespace-nowrap px-2 py-1.5 text-xs lg:px-2.5"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Назад</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={!canAdvance}
+                  onClick={goNextStepOrLesson}
+                  className={`cf-btn gap-1 whitespace-nowrap px-3 py-1.5 text-xs ${
+                    quizState === 'wrong' ? '' : 'cf-btn-primary'
+                  }`}
+                >
+                  <span className="truncate">
+                    {activeLesson && stepIdx + 1 < activeLesson.steps.length
+                      ? 'К практике'
+                      : 'Следующий урок'}
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+                </button>
+              </div>
             </div>
-
-            <button
-              type="button"
-              disabled={!canAdvance}
-              onClick={goNextStepOrLesson}
-              className={`cf-btn ml-auto whitespace-nowrap px-3.5 py-1.5 text-xs ${
-                quizState === 'wrong' ? '' : 'cf-btn-primary'
-              }`}
-            >
-              {activeLesson && stepIdx + 1 < activeLesson.steps.length
-                ? 'К практике'
-                : 'Следующий урок'}{' '}
-              <ArrowRight className="h-3.5 w-3.5 shrink-0" />
-            </button>
-          </div>
+          ) : (
+            <div className="grid grid-cols-[1fr_1fr_1.4fr] gap-1.5 lg:flex lg:items-center lg:justify-between">
+              <div className="contents lg:flex lg:items-center lg:gap-1.5">
+                <button
+                  type="button"
+                  disabled={stepIdx <= 0}
+                  onClick={() => setStepIdx((i) => Math.max(0, i - 1))}
+                  className="cf-btn gap-1 whitespace-nowrap px-2 py-1.5 text-xs lg:px-2.5"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Назад</span>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={hangingCheck.active}
+                  onClick={hangingCheck.toggle}
+                  title="Проверить фигуры под угрозой (подсказка на текущую позицию)"
+                  className={`cf-btn gap-1 whitespace-nowrap px-2 py-1.5 text-xs lg:px-2.5 ${hangingCheck.active ? 'cf-chip-active' : ''}`}
+                >
+                  <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{hangingCheck.buttonLabel}</span>
+                </button>
+              </div>
+              <button
+                type="button"
+                disabled={!canAdvance}
+                onClick={goNextStepOrLesson}
+                className="cf-btn cf-btn-primary gap-1 whitespace-nowrap px-3 py-1.5 text-xs lg:ml-auto"
+              >
+                <span className="truncate">
+                  {activeLesson && stepIdx + 1 < activeLesson.steps.length
+                    ? 'К практике'
+                    : 'Следующий урок'}
+                </span>
+                <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+              </button>
+            </div>
+          )}
 
           {/* Mobile compact lesson prompt / error / passed status on first screen */}
           {activeStep && (

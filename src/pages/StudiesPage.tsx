@@ -423,17 +423,18 @@ export const StudiesPage: React.FC<StudiesPageProps> = ({
             </div>
           </div>
 
-          {/* Responsive controls: single row on desktop, clean wrap on narrow mobile */}
-          <div className={`flex flex-wrap items-center justify-between gap-2 ${mode === 'playout' ? 'pl-6 lg:pl-9' : ''}`}>
-            <div className="flex flex-wrap items-center gap-1.5">
+          {/* Balanced 2-row grid on mobile, clean single row on desktop */}
+          <div className={`space-y-1.5 lg:flex lg:items-center lg:justify-between lg:gap-2 lg:space-y-0 ${mode === 'playout' ? 'lg:pl-9' : ''}`}>
+            <div className={`grid gap-1.5 lg:contents ${mode === 'idea' ? 'grid-cols-3' : 'grid-cols-2'}`}>
               {mode === 'idea' && (
                 <button
                   type="button"
                   disabled={!activeStudy || status === 'solved' || hintTier >= 3}
                   onClick={() => setHintTier((h) => Math.min(3, h + 1) as 0 | 1 | 2 | 3)}
-                  className="cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs"
+                  className="cf-btn gap-1 whitespace-nowrap px-1.5 py-1.5 text-xs lg:px-2.5"
                 >
-                  <Lightbulb className="h-3.5 w-3.5" /> Подсказка ({hintTier}/3)
+                  <Lightbulb className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Подсказка {hintTier}/3</span>
                 </button>
               )}
               <button
@@ -442,40 +443,46 @@ export const StudiesPage: React.FC<StudiesPageProps> = ({
                 disabled={!activeStudy || (mode === 'idea' ? status === 'solved' : Boolean(playoutEnd))}
                 onClick={hangingCheck.toggle}
                 title="Проверить фигуры под угрозой (подсказка на текущий ход)"
-                className={`cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs ${hangingCheck.active ? 'cf-chip-active' : ''}`}
+                className={`cf-btn gap-1 whitespace-nowrap px-1.5 py-1.5 text-xs lg:px-2.5 ${hangingCheck.active ? 'cf-chip-active' : ''}`}
               >
-                <ShieldAlert className="h-3.5 w-3.5" /> {hangingCheck.buttonLabel}
+                <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{hangingCheck.buttonLabel}</span>
               </button>
               <button
                 type="button"
                 onClick={() => activeStudy && resetStudy(activeStudy, mode)}
-                className={`cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs ${
+                className={`cf-btn gap-1 whitespace-nowrap px-1.5 py-1.5 text-xs lg:px-2.5 ${
                   status === 'wrong' ? 'cf-btn-primary' : ''
                 }`}
               >
-                <RotateCcw className="h-3.5 w-3.5" /> Сброс
+                <RotateCcw className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">Сброс</span>
               </button>
+            </div>
+
+            <div className="grid grid-cols-[1fr_1.4fr] gap-1.5 lg:ml-auto lg:flex lg:items-center">
               <button
                 type="button"
                 disabled={!activeStudy}
                 onClick={() =>
                   activeStudy && onOpenInAnalyzer(createEmptyGame(fen, activeStudy.title))
                 }
-                className="cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs"
+                className="cf-btn gap-1 whitespace-nowrap px-2 py-1.5 text-xs lg:px-2.5"
               >
-                <LineChart className="h-3.5 w-3.5" /> В Анализ
+                <LineChart className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">В Анализ</span>
+              </button>
+              <button
+                type="button"
+                onClick={goNextStudy}
+                className={`cf-btn gap-1 whitespace-nowrap px-3 py-1.5 text-xs ${
+                  status === 'wrong' ? '' : 'cf-btn-primary'
+                }`}
+              >
+                <span className="truncate">Следующий</span>
+                <ArrowRight className="h-3.5 w-3.5 shrink-0" />
               </button>
             </div>
-
-            <button
-              type="button"
-              onClick={goNextStudy}
-              className={`cf-btn ml-auto whitespace-nowrap px-3.5 py-1.5 text-xs ${
-                status === 'wrong' ? '' : 'cf-btn-primary'
-              }`}
-            >
-              Следующий <ArrowRight className="h-3.5 w-3.5" />
-            </button>
           </div>
 
           {/* Mobile compact status / error / hint banner directly on first screen */}

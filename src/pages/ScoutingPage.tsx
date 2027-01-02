@@ -5,6 +5,7 @@ import {
   BookOpen,
   Bot,
   CheckCircle2,
+  ChevronDown,
   Cpu,
   Crosshair,
   Globe,
@@ -48,6 +49,7 @@ import { formatSan } from '../utils/notation';
 import { playChessSound } from '../utils/sound';
 import { useHangingCheck } from '../utils/useHangingCheck';
 import { AntiOpeningDrill } from '../components/AntiOpeningDrill';
+import { BottomSheet } from '../components/BottomSheet';
 import { InteractiveBoard } from '../components/InteractiveBoard';
 import { LlmCoachPanel } from '../components/LlmCoachPanel';
 import { ModalDialog } from '../components/ModalDialog';
@@ -97,6 +99,8 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
   const [openingColor, setOpeningColor] = useState<Color>('w');
   const [activeDrillLine, setActiveDrillLine] = useState<OpeningLineSummary | null>(null);
   const [llmBriefOpen, setLlmBriefOpen] = useState(false);
+  const [rosterSheetOpen, setRosterSheetOpen] = useState(false);
+  const tabContentRef = useRef<HTMLDivElement>(null);
 
   // Create dossier modal state
   const [createOpen, setCreateOpen] = useState(false);
@@ -504,9 +508,9 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
     : [];
 
   return (
-    <div className="mx-auto grid min-h-0 w-full max-w-[1440px] flex-1 grid-cols-1 gap-4 p-3 sm:gap-5 sm:p-4 lg:grid-cols-[288px_minmax(0,1fr)] lg:p-6">
-      {/* LEFT SIDEBAR: Custom Profiles + 6 Legend Presets */}
-      <aside className="cf-card flex max-h-[320px] min-w-0 flex-col overflow-hidden lg:max-h-[calc(100dvh-6.5rem)]">
+    <div className="mx-auto grid min-h-0 w-full max-w-[1440px] flex-1 grid-cols-1 gap-4 px-2.5 py-2.5 sm:gap-5 sm:p-4 lg:grid-cols-[288px_minmax(0,1fr)] lg:p-6">
+      {/* LEFT SIDEBAR (Desktop >= 1024px): Custom Profiles + 6 Legend Presets */}
+      <aside className="cf-card hidden min-w-0 flex-col overflow-hidden lg:flex lg:max-h-[calc(100dvh-6.5rem)]">
         <div className="space-y-2.5 border-b border-[var(--border-subtle)] p-3.5">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
@@ -528,7 +532,7 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
               setCreateTab('online');
               setCreateOpen(true);
             }}
-            className="cf-btn cf-btn-primary w-full py-2 text-xs"
+            className="cf-btn w-full py-2 text-xs"
           >
             <Plus className="h-4 w-4" /> Создать двойника / досье
           </button>
@@ -623,222 +627,302 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
 
       {/* MAIN SCOUTING CANVAS */}
       {activeProfile ? (
-        <section className="min-w-0 space-y-5">
-          {/* Hero Header Card */}
-          <div className="cf-card p-5">
-            <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-              <div className="flex min-w-0 items-start gap-3.5">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-primary)] font-mono text-base font-black text-[var(--accent-primary-ink)] shadow-md">
-                  {activeProfile.avatarBadge ?? activeProfile.name.slice(0, 2).toUpperCase()}
+        <section className="min-w-0 space-y-4 lg:space-y-5">
+          {/* Mobile First-Screen Stage: Compact Roster Switcher + Hero Card + 3 Tabs (0 clipped cards under dock) */}
+          <div className="cf-mobile-stage flex flex-col space-y-2.5 lg:block lg:space-y-5">
+            {/* Mobile Compact Roster Bar (< 1024px) */}
+            <div className="flex items-center gap-1.5 lg:hidden">
+              <button
+                type="button"
+                onClick={() => setRosterSheetOpen(true)}
+                className="flex min-h-[44px] min-w-0 flex-1 items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-left transition hover:border-[var(--border-strong)]"
+              >
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-primary)] font-mono text-[11px] font-black text-[var(--accent-primary-ink)]">
+                    {activeProfile.avatarBadge ?? activeProfile.name.slice(0, 2).toUpperCase()}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-xs font-bold leading-tight text-[var(--text-primary)]">
+                      {activeProfile.name}
+                    </span>
+                    <span className="block truncate text-[10.5px] text-[var(--text-muted)]">
+                      База досье ({allProfiles.length})
+                    </span>
+                  </span>
+                </span>
+                <ChevronDown className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCreateError(null);
+                  setCreateTab('online');
+                  setCreateOpen(true);
+                }}
+                className="cf-btn shrink-0 gap-1 px-3 text-xs"
+              >
+                <Plus className="h-4 w-4 shrink-0" />
+                <span>Новое</span>
+              </button>
+            </div>
+
+            {/* Hero Header Card */}
+            <div className="cf-card p-3.5 sm:p-5">
+              <div className="flex flex-col gap-3.5 xl:flex-row xl:items-center xl:justify-between">
+                <div className="flex min-w-0 items-start gap-3">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-primary)] font-mono text-sm font-black text-[var(--accent-primary-ink)] shadow-md sm:h-12 sm:w-12 sm:text-base">
+                    {activeProfile.avatarBadge ?? activeProfile.name.slice(0, 2).toUpperCase()}
+                  </div>
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                      <h1 className="font-display text-lg font-semibold leading-tight tracking-tight sm:text-xl">
+                        {activeProfile.name}
+                      </h1>
+                      <span className="rounded-md bg-[var(--accent-primary-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-primary)]">
+                        {activeProfile.styleArchetype}
+                      </span>
+                      <span className="cf-num rounded-md bg-[var(--bg-elevated)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]">
+                        ~{activeProfile.estimatedElo} Elo
+                      </span>
+                      {activeProfile.externalSource && (
+                        <span
+                          className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-0.5 font-mono text-[10px] text-[var(--text-secondary)]"
+                          title={`Последняя синхронизация: ${new Date(activeProfile.externalSource.lastSyncedAt).toLocaleString('ru-RU')}`}
+                        >
+                          <Globe className="h-3 w-3 text-[var(--accent-emerald)]" />
+                          {activeProfile.externalSource.platform === 'chesscom' ? 'Chess.com' : 'Lichess'} · @{activeProfile.externalSource.username}
+                        </span>
+                      )}
+                    </div>
+                    {activeProfile.subtitle && (
+                      <div className="text-xs text-[var(--text-muted)]">{activeProfile.subtitle}</div>
+                    )}
+                    <p className="max-w-2xl text-xs leading-relaxed text-[var(--text-secondary)]">
+                      {activeProfile.styleSummary}
+                    </p>
+                  </div>
                 </div>
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="font-display text-xl font-semibold tracking-tight">{activeProfile.name}</h1>
-                    <span className="rounded-md bg-[var(--accent-primary-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-primary)]">
-                      {activeProfile.styleArchetype}
-                    </span>
-                    <span className="cf-num rounded-md bg-[var(--bg-elevated)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]">
-                      ~{activeProfile.estimatedElo} Elo
-                    </span>
+
+                {/* Symmetric CTA Grid (no ragged flex-wrap stair-steps) */}
+                <div className="space-y-1.5 xl:w-[332px] xl:shrink-0">
+                  <div className={`grid gap-1.5 ${activeProfile.externalSource ? 'grid-cols-3' : 'grid-cols-2'}`}>
                     {activeProfile.externalSource && (
-                      <span
-                        className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-0.5 font-mono text-[10px] text-[var(--text-secondary)]"
-                        title={`Последняя синхронизация: ${new Date(activeProfile.externalSource.lastSyncedAt).toLocaleString('ru-RU')}`}
+                      <button
+                        type="button"
+                        disabled={syncingProfileId === activeProfile.id}
+                        onClick={handleSyncExternalProfile}
+                        className="cf-btn gap-1 px-1.5 text-xs"
+                        title={`Догрузить свежие партии с ${activeProfile.externalSource.platform === 'chesscom' ? 'Chess.com' : 'Lichess'} без дубликатов`}
                       >
-                        <Globe className="h-3 w-3 text-[var(--accent-emerald)]" />
-                        {activeProfile.externalSource.platform === 'chesscom' ? 'Chess.com' : 'Lichess'} · @{activeProfile.externalSource.username}
+                        <RefreshCw
+                          className={`h-3.5 w-3.5 shrink-0 ${syncingProfileId === activeProfile.id ? 'animate-spin text-[var(--accent-primary)]' : ''}`}
+                        />
+                        <span className="truncate">
+                          {syncingProfileId === activeProfile.id ? 'Идёт...' : 'Обновить'}
+                        </span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setLlmBriefOpen((v) => !v)}
+                      className={`cf-btn gap-1 px-1.5 text-xs ${llmBriefOpen ? 'cf-chip-active' : ''}`}
+                    >
+                      <Bot className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">ИИ-разбор</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDeepScan}
+                      className={`cf-btn gap-1 px-1.5 text-xs ${scanProgress ? 'border-[var(--accent-crimson)] text-[var(--accent-crimson)]' : ''}`}
+                    >
+                      {scanProgress ? (
+                        <>
+                          <SquareIcon className="h-3.5 w-3.5 shrink-0 fill-current" />
+                          <span className="cf-num truncate">Стоп {scanProgress.pct}%</span>
+                        </>
+                      ) : (
+                        <>
+                          <Cpu className="h-3.5 w-3.5 shrink-0" />
+                          <span className="truncate">Скан SF</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onStartSparring(activeProfile)}
+                    className="cf-btn cf-btn-primary w-full text-xs"
+                  >
+                    <Swords className="h-4 w-4 shrink-0" />
+                    <span>Спарринг с двойником</span>
+                  </button>
+                </div>
+              </div>
+
+              {syncStatusText && syncingProfileId === activeProfile.id && (
+                <div className="mt-3 flex items-center gap-2 rounded-xl border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] px-3 py-2 text-xs text-[var(--accent-primary)]">
+                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+                  <span>{syncStatusText}</span>
+                </div>
+              )}
+
+              {syncBanner && (
+                <div
+                  className={`mt-3 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
+                    syncBanner.kind === 'ok'
+                      ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
+                      : 'border-red-500/35 bg-red-500/10 text-red-300'
+                  }`}
+                >
+                  <span>{syncBanner.text}</span>
+                  <button
+                    type="button"
+                    onClick={() => setSyncBanner(null)}
+                    className="shrink-0 text-[11px] opacity-75 hover:opacity-100"
+                  >
+                    ✕
+                  </button>
+                </div>
+              )}
+
+              {llmBriefOpen && (
+                <div className="mt-3.5">
+                  <LlmCoachPanel
+                    title={`ИИ-секундант · ${activeProfile.name}`}
+                    quickPrompts={[
+                      'Боевой план на матч',
+                      'Как наказать его слабости?',
+                      'Какой дебют выбрать против него?',
+                    ]}
+                    buildPrompt={(q) => buildGroundedScoutingPrompt(activeProfile, q)}
+                    onOpenSettings={() => onOpenSettings?.()}
+                  />
+                </div>
+              )}
+
+              {scanProgress && (
+                <div className="mt-3.5 space-y-1.5 rounded-xl bg-[var(--bg-elevated)] p-3">
+                  <div className="flex justify-between text-xs">
+                    <span className="truncate text-[var(--text-secondary)]">
+                      Партия {scanProgress.gameIndex}/{scanProgress.totalGames}: {scanProgress.gameTitle}
+                    </span>
+                    <span className="cf-num font-mono font-bold text-[var(--accent-primary)]">
+                      {scanProgress.pct}%
+                    </span>
+                  </div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-[var(--bg-primary)]">
+                    <div
+                      className="h-full bg-[var(--accent-primary)] transition-all duration-200"
+                      style={{ width: `${scanProgress.pct}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Quick Stats Bar */}
+              <div className="mt-3 grid grid-cols-2 gap-2 border-t border-[var(--border-subtle)] pt-3 sm:mt-4 sm:grid-cols-4 sm:gap-3 sm:pt-4">
+                <div className="cf-elevated px-2.5 py-2 sm:px-3.5 sm:py-2.5">
+                  <div className="text-[11px] text-[var(--text-muted)]">Партий</div>
+                  <div className="cf-num mt-0.5 font-mono text-sm font-bold sm:text-base">
+                    {activeProfile.sourceGamesCount}
+                    {activeProfile.analyzedGamesCount > 0 && (
+                      <span className="ml-1.5 text-[11px] font-normal text-[var(--accent-emerald)]">
+                        ({activeProfile.analyzedGamesCount} SF)
                       </span>
                     )}
                   </div>
-                  {activeProfile.subtitle && (
-                    <div className="text-xs text-[var(--text-muted)]">{activeProfile.subtitle}</div>
-                  )}
-                  <p className="max-w-2xl text-xs leading-relaxed text-[var(--text-secondary)]">
-                    {activeProfile.styleSummary}
-                  </p>
                 </div>
-              </div>
-
-              {/* Primary CTAs */}
-              <div className="flex flex-wrap items-center gap-2 xl:shrink-0">
-                {activeProfile.externalSource && (
-                  <button
-                    type="button"
-                    disabled={syncingProfileId === activeProfile.id}
-                    onClick={handleSyncExternalProfile}
-                    className="cf-btn text-xs"
-                    title={`Догрузить свежие партии с ${activeProfile.externalSource.platform === 'chesscom' ? 'Chess.com' : 'Lichess'} без дубликатов`}
-                  >
-                    <RefreshCw
-                      className={`h-3.5 w-3.5 ${syncingProfileId === activeProfile.id ? 'animate-spin text-[var(--accent-primary)]' : ''}`}
-                    />
-                    {syncingProfileId === activeProfile.id ? 'Обновляю...' : 'Обновить партии'}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setLlmBriefOpen((v) => !v)}
-                  className={`cf-btn text-xs ${llmBriefOpen ? 'cf-chip-active' : ''}`}
-                >
-                  <Bot className="h-3.5 w-3.5" />
-                  ИИ-разбор
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDeepScan}
-                  className={`cf-btn text-xs ${scanProgress ? 'border-red-500/50 text-red-400' : ''}`}
-                >
-                  {scanProgress ? (
-                    <>
-                      <SquareIcon className="h-3.5 w-3.5 fill-current" />
-                      Стоп ({scanProgress.pct}%)
-                    </>
-                  ) : (
-                    <>
-                      <Cpu className="h-3.5 w-3.5" />
-                      Глубокий скан SF
-                    </>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onStartSparring(activeProfile)}
-                  className="cf-btn cf-btn-primary text-xs"
-                >
-                  <Swords className="h-3.5 w-3.5" />
-                  Спарринг с двойником
-                </button>
+                <div className="cf-elevated px-2.5 py-2 sm:px-3.5 sm:py-2.5">
+                  <div className="text-[11px] text-[var(--text-muted)]">За белых</div>
+                  <div className="cf-num mt-0.5 truncate font-mono text-sm font-bold text-[var(--text-primary)] sm:text-base">
+                    {activeProfile.whiteStats.winRate}%
+                    <span className="ml-1 text-[10.5px] font-normal text-[var(--text-muted)]">
+                      +{activeProfile.whiteStats.wins} ={activeProfile.whiteStats.draws} -{activeProfile.whiteStats.losses}
+                    </span>
+                  </div>
+                </div>
+                <div className="cf-elevated px-2.5 py-2 sm:px-3.5 sm:py-2.5">
+                  <div className="text-[11px] text-[var(--text-muted)]">За чёрных</div>
+                  <div className="cf-num mt-0.5 truncate font-mono text-sm font-bold text-[var(--text-primary)] sm:text-base">
+                    {activeProfile.blackStats.winRate}%
+                    <span className="ml-1 text-[10.5px] font-normal text-[var(--text-muted)]">
+                      +{activeProfile.blackStats.wins} ={activeProfile.blackStats.draws} -{activeProfile.blackStats.losses}
+                    </span>
+                  </div>
+                </div>
+                <div className="cf-elevated px-2.5 py-2 sm:px-3.5 sm:py-2.5">
+                  <div className="text-[11px] text-[var(--text-muted)]">Средняя длина</div>
+                  <div className="cf-num mt-0.5 truncate font-mono text-sm font-bold sm:text-base">
+                    {Math.round(activeProfile.rawMetrics.avgGamePlies / 2)} ход.
+                    <span className="ml-1 text-[10.5px] font-normal text-[var(--text-muted)]">
+                      Ф {Math.round(activeProfile.rawMetrics.queenTradeRate * 100)}%
+                    </span>
+                  </div>
+                </div>
               </div>
             </div>
 
-            {syncStatusText && syncingProfileId === activeProfile.id && (
-              <div className="mt-3 flex items-center gap-2 rounded-xl border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] px-3 py-2 text-xs text-[var(--accent-primary)]">
-                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
-                <span>{syncStatusText}</span>
-              </div>
-            )}
-
-            {syncBanner && (
-              <div
-                className={`mt-3 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
-                  syncBanner.kind === 'ok'
-                    ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
-                    : 'border-red-500/35 bg-red-500/10 text-red-300'
+            {/* Balanced 3-Column Sub-navigation Tabs */}
+            <div className="grid grid-cols-3 gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1 lg:inline-grid lg:w-auto">
+              <button
+                type="button"
+                onClick={() => setActiveTab('overview')}
+                className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition lg:px-4 ${
+                  activeTab === 'overview'
+                    ? 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                <span>{syncBanner.text}</span>
-                <button
-                  type="button"
-                  onClick={() => setSyncBanner(null)}
-                  className="shrink-0 text-[11px] opacity-75 hover:opacity-100"
-                >
-                  ✕
-                </button>
-              </div>
-            )}
-
-            {llmBriefOpen && (
-              <div className="mt-4">
-                <LlmCoachPanel
-                  title={`ИИ-секундант · ${activeProfile.name}`}
-                  quickPrompts={[
-                    'Боевой план на матч',
-                    'Как наказать его слабости?',
-                    'Какой дебют выбрать против него?',
-                  ]}
-                  buildPrompt={(q) => buildGroundedScoutingPrompt(activeProfile, q)}
-                  onOpenSettings={() => onOpenSettings?.()}
-                />
-              </div>
-            )}
-
-            {scanProgress && (
-              <div className="mt-4 space-y-1.5 rounded-xl bg-[var(--bg-elevated)] p-3">
-                <div className="flex justify-between text-xs">
-                  <span className="truncate text-[var(--text-secondary)]">
-                    Партия {scanProgress.gameIndex}/{scanProgress.totalGames}: {scanProgress.gameTitle}
-                  </span>
-                  <span className="font-mono font-bold text-[var(--accent-primary)]">
-                    {scanProgress.pct}%
-                  </span>
-                </div>
-                <div className="h-1.5 overflow-hidden rounded-full bg-[var(--bg-primary)]">
-                  <div
-                    className="h-full bg-[var(--accent-primary)] transition-all duration-200"
-                    style={{ width: `${scanProgress.pct}%` }}
-                  />
-                </div>
-              </div>
-            )}
-
-            {/* Quick Stats Bar */}
-            <div className="mt-4 grid grid-cols-2 gap-3 border-t border-[var(--border-subtle)] pt-4 sm:grid-cols-4">
-              <div className="cf-elevated px-3.5 py-2.5">
-                <div className="text-[11px] text-[var(--text-muted)]">Партий в выборке</div>
-                <div className="mt-0.5 font-mono text-base font-bold">
-                  {activeProfile.sourceGamesCount}
-                  {activeProfile.analyzedGamesCount > 0 && (
-                    <span className="ml-1.5 text-[11px] font-normal text-[var(--accent-emerald)]">
-                      ({activeProfile.analyzedGamesCount} SF)
-                    </span>
-                  )}
-                </div>
-              </div>
-              <div className="cf-elevated px-3.5 py-2.5">
-                <div className="text-[11px] text-[var(--text-muted)]">За белых</div>
-                <div className="mt-0.5 font-mono text-base font-bold text-[var(--text-primary)]">
-                  {activeProfile.whiteStats.winRate}%
-                  <span className="ml-1.5 text-[11px] font-normal text-[var(--text-muted)]">
-                    +{activeProfile.whiteStats.wins} ={activeProfile.whiteStats.draws} -{activeProfile.whiteStats.losses}
-                  </span>
-                </div>
-              </div>
-              <div className="cf-elevated px-3.5 py-2.5">
-                <div className="text-[11px] text-[var(--text-muted)]">За чёрных</div>
-                <div className="mt-0.5 font-mono text-base font-bold text-[var(--text-primary)]">
-                  {activeProfile.blackStats.winRate}%
-                  <span className="ml-1.5 text-[11px] font-normal text-[var(--text-muted)]">
-                    +{activeProfile.blackStats.wins} ={activeProfile.blackStats.draws} -{activeProfile.blackStats.losses}
-                  </span>
-                </div>
-              </div>
-              <div className="cf-elevated px-3.5 py-2.5">
-                <div className="text-[11px] text-[var(--text-muted)]">Средняя длина</div>
-                <div className="mt-0.5 font-mono text-base font-bold">
-                  {Math.round(activeProfile.rawMetrics.avgGamePlies / 2)} ход.
-                  <span className="ml-1.5 text-[11px] font-normal text-[var(--text-muted)]">
-                    разм. Ф {Math.round(activeProfile.rawMetrics.queenTradeRate * 100)}%
-                  </span>
-                </div>
-              </div>
+                <Target className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">Обзор</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('openings')}
+                className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition lg:px-4 ${
+                  activeTab === 'openings'
+                    ? 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                <span className="cf-num truncate">
+                  Дебюты ({activeProfile.topOpeningsWhite.length + activeProfile.topOpeningsBlack.length})
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('puzzles')}
+                className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition lg:px-4 ${
+                  activeTab === 'puzzles'
+                    ? 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <Crosshair className="h-3.5 w-3.5 shrink-0" />
+                <span className="cf-num truncate">Задачи ({activeProfile.puzzles.length})</span>
+              </button>
             </div>
+
+            <button
+              type="button"
+              onClick={() =>
+                tabContentRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+              }
+              className="mt-auto flex w-full items-center justify-center gap-1 pt-1 text-xs font-medium text-[var(--text-muted)] transition hover:text-[var(--text-primary)] lg:hidden"
+            >
+              <span>
+                {activeTab === 'overview'
+                  ? 'Style DNA, сильные и слабые стороны'
+                  : activeTab === 'openings'
+                    ? 'Дебютный репертуар и анти-дебют'
+                    : 'Задачи из ошибок соперника'}
+              </span>
+              <ChevronDown className="h-3.5 w-3.5" />
+            </button>
           </div>
 
-          {/* Sub-navigation Tabs */}
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => setActiveTab('overview')}
-              className={`cf-btn px-4 text-xs ${activeTab === 'overview' ? 'cf-chip-active' : ''}`}
-            >
-              <Target className="h-3.5 w-3.5" /> Обзор и Style DNA
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('openings')}
-              className={`cf-btn px-4 text-xs ${activeTab === 'openings' ? 'cf-chip-active' : ''}`}
-            >
-              <BookOpen className="h-3.5 w-3.5" /> Дебюты и анти-дебют (
-              {activeProfile.topOpeningsWhite.length + activeProfile.topOpeningsBlack.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('puzzles')}
-              className={`cf-btn px-4 text-xs ${activeTab === 'puzzles' ? 'cf-chip-active' : ''}`}
-            >
-              <Crosshair className="h-3.5 w-3.5" /> Задачи из партий ({activeProfile.puzzles.length})
-            </button>
-          </div>
+          <div ref={tabContentRef} className="scroll-mt-14">
 
           {/* TAB 1: OVERVIEW & STYLE DNA */}
           {activeTab === 'overview' && (
@@ -1231,14 +1315,14 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)] pt-3">
+                    <div className="grid grid-cols-2 gap-1.5 border-t border-[var(--border-subtle)] pt-3 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
                       <button
                         type="button"
                         onClick={() => setPuzzleHintShown(true)}
                         disabled={puzzleState === 'solved'}
                         className="cf-btn text-xs"
                       >
-                        <Lightbulb className="h-3.5 w-3.5" /> Подсказка
+                        <Lightbulb className="h-3.5 w-3.5 shrink-0" /> Подсказка
                       </button>
                       <button
                         type="button"
@@ -1248,13 +1332,13 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
                         title="Проверить фигуры под угрозой (подсказка на текущую задачу)"
                         className={`cf-btn text-xs ${puzzleHangingCheck.active ? 'cf-chip-active' : ''}`}
                       >
-                        <ShieldAlert className="h-3.5 w-3.5" /> {puzzleHangingCheck.buttonLabel}
+                        <ShieldAlert className="h-3.5 w-3.5 shrink-0" /> {puzzleHangingCheck.buttonLabel}
                       </button>
                       {puzzleIdx + 1 < activeProfile.puzzles.length && (
                         <button
                           type="button"
                           onClick={() => setPuzzleIdx((i) => i + 1)}
-                          className="cf-btn cf-btn-primary ml-auto text-xs"
+                          className="cf-btn cf-btn-primary col-span-2 text-xs sm:ml-auto sm:w-auto"
                         >
                           Следующая задача
                         </button>
@@ -1265,6 +1349,7 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
               ) : null}
             </div>
           )}
+          </div>
         </section>
       ) : (
         <div className="cf-card flex items-center justify-center p-12 text-sm text-[var(--text-muted)]">
@@ -1517,6 +1602,130 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
           )}
         </div>
       </ModalDialog>
+
+      {/* MOBILE ROSTER BOTTOM SHEET */}
+      <BottomSheet
+        open={rosterSheetOpen}
+        title={`База досье (${allProfiles.length})`}
+        onClose={() => setRosterSheetOpen(false)}
+      >
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setRosterSheetOpen(false);
+                setCreateError(null);
+                setCreateTab('online');
+                setCreateOpen(true);
+              }}
+              className="cf-btn cf-btn-primary text-xs"
+            >
+              <Plus className="h-4 w-4 shrink-0" />
+              <span className="truncate">Создать досье</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setRosterSheetOpen(false);
+                onOpenImport();
+              }}
+              className="cf-btn text-xs"
+            >
+              <Upload className="h-4 w-4 shrink-0" />
+              <span className="truncate">Импорт PGN</span>
+            </button>
+          </div>
+
+          {customProfiles.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                Мои досье ({customProfiles.length})
+              </div>
+              {customProfiles.map((p) => {
+                const active = activeProfile?.id === p.id;
+                return (
+                  <div
+                    key={p.id}
+                    className={`flex items-center gap-1 rounded-xl border transition ${
+                      active
+                        ? 'border-[var(--accent-primary)] bg-[var(--accent-primary-soft)]'
+                        : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)]'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedId(p.id);
+                        setRosterSheetOpen(false);
+                      }}
+                      className="flex min-h-[48px] min-w-0 flex-1 items-center gap-2.5 px-3 py-2 text-left"
+                    >
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-surface)] font-mono text-xs font-bold text-[var(--accent-primary)]">
+                        {p.avatarBadge ?? p.name.slice(0, 2).toUpperCase()}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-xs font-semibold">{p.name}</div>
+                        <div className="truncate text-[11px] text-[var(--text-muted)]">
+                          {p.sourceGamesCount} парт. · ~{p.estimatedElo}
+                        </div>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDeleteOpponent(p.id)}
+                      className="mr-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--accent-crimson-soft)] hover:text-[var(--accent-crimson)]"
+                      aria-label={`Удалить досье ${p.name}`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              Легенды шахмат ({legendProfiles.length})
+            </div>
+            {legendProfiles.map((p) => {
+              const active = activeProfile?.id === p.id;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedId(p.id);
+                    setRosterSheetOpen(false);
+                  }}
+                  className={`flex min-h-[48px] w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition ${
+                    active
+                      ? 'border-[var(--accent-primary)] bg-[var(--accent-primary-soft)]'
+                      : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)]'
+                  }`}
+                >
+                  <span
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-bold ${
+                      active
+                        ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
+                        : 'bg-[var(--bg-surface)] text-[var(--accent-primary)]'
+                    }`}
+                  >
+                    {p.avatarBadge}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-xs font-semibold">{p.name}</div>
+                    <div className="truncate text-[11px] text-[var(--text-muted)]">
+                      {p.styleArchetype}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </BottomSheet>
     </div>
   );
 };

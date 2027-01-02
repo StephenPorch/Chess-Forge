@@ -454,94 +454,105 @@ export const OpeningsPage: React.FC<OpeningsPageProps> = ({
             onMove={handleDrillMove}
           />
 
-          {/* Responsive controls */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            {viewMode === 'study' ? (
-              <>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    disabled={ply <= 0}
-                    onClick={() => setPly((p) => Math.max(0, p - 1))}
-                    className="cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs"
-                  >
-                    <ChevronLeft className="h-4 w-4" /> Назад
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!activeBranch || ply >= activeBranch.movesUci.length}
-                    onClick={() => {
-                      setPly((p) => p + 1);
-                      playChessSound('move', prefs.overlays.soundEnabled);
-                    }}
-                    className="cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs"
-                  >
-                    Вперёд <ChevronRight className="h-4 w-4" />
-                  </button>
-                  <button type="button" onClick={() => setPly(0)} className="cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs">
-                    <RotateCcw className="h-3.5 w-3.5" /> Сначала
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={hangingCheck.active}
-                    onClick={hangingCheck.toggle}
-                    title="Проверить фигуры под угрозой"
-                    className={`cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs ${hangingCheck.active ? 'cf-chip-active' : ''}`}
-                  >
-                    <ShieldAlert className="h-3.5 w-3.5" /> {hangingCheck.buttonLabel}
-                  </button>
-                </div>
+          {/* Balanced grid controls on mobile, single row on desktop */}
+          {viewMode === 'study' ? (
+            <div className="space-y-1.5 lg:flex lg:items-center lg:justify-between lg:gap-2 lg:space-y-0">
+              <div className="grid grid-cols-4 gap-1.5 lg:flex lg:items-center">
                 <button
                   type="button"
-                  onClick={() => setViewMode('drill')}
-                  className="cf-btn cf-btn-primary ml-auto whitespace-nowrap px-3 py-1.5 text-xs"
+                  disabled={ply <= 0}
+                  onClick={() => setPly((p) => Math.max(0, p - 1))}
+                  aria-label="Предыдущий ход"
+                  className="cf-btn gap-1 whitespace-nowrap px-1.5 py-1.5 text-xs lg:px-2.5"
                 >
-                  <GraduationCap className="h-3.5 w-3.5" /> Закрепить по SRS
+                  <ChevronLeft className="h-4 w-4 shrink-0" />
+                  <span className="hidden truncate sm:inline">Назад</span>
                 </button>
-              </>
-            ) : (
-              <>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    disabled={drillCompleted}
-                    onClick={() => setDrillHint(true)}
-                    className="cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs"
-                  >
-                    <Lightbulb className="h-3.5 w-3.5" /> Подсказка
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={hangingCheck.active}
-                    disabled={drillCompleted}
-                    onClick={hangingCheck.toggle}
-                    title="Проверить фигуры под угрозой (подсказка на текущий ход)"
-                    className={`cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs ${hangingCheck.active ? 'cf-chip-active' : ''}`}
-                  >
-                    <ShieldAlert className="h-3.5 w-3.5" /> {hangingCheck.buttonLabel}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPly(0);
-                      setDrillMistakes(0);
-                      setDrillCompleted(false);
-                      setDrillFeedback(null);
-                      hangingCheck.reset();
-                    }}
-                    className={`cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs ${
-                      drillFeedback && !drillCompleted ? 'cf-btn-primary' : ''
-                    }`}
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" /> Заново
-                  </button>
-                </div>
-                <span className="ml-auto font-mono text-xs text-[var(--text-muted)]">
-                  Ход {ply} / {activeBranch?.movesUci.length ?? 0} · ошибок: {drillMistakes}
-                </span>
-              </>
-            )}
-          </div>
+                <button
+                  type="button"
+                  disabled={!activeBranch || ply >= activeBranch.movesUci.length}
+                  onClick={() => {
+                    setPly((p) => p + 1);
+                    playChessSound('move', prefs.overlays.soundEnabled);
+                  }}
+                  aria-label="Следующий ход"
+                  className="cf-btn gap-1 whitespace-nowrap px-1.5 py-1.5 text-xs lg:px-2.5"
+                >
+                  <span className="hidden truncate sm:inline">Вперёд</span>
+                  <ChevronRight className="h-4 w-4 shrink-0" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPly(0)}
+                  className="cf-btn gap-1 whitespace-nowrap px-1.5 py-1.5 text-xs lg:px-2.5"
+                >
+                  <RotateCcw className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Сначала</span>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={hangingCheck.active}
+                  onClick={hangingCheck.toggle}
+                  title="Проверить фигуры под угрозой"
+                  className={`cf-btn gap-1 whitespace-nowrap px-1.5 py-1.5 text-xs lg:px-2.5 ${hangingCheck.active ? 'cf-chip-active' : ''}`}
+                >
+                  <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{hangingCheck.buttonLabel}</span>
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewMode('drill')}
+                className="cf-btn cf-btn-primary w-full whitespace-nowrap px-3 py-1.5 text-xs lg:ml-auto lg:w-auto"
+              >
+                <GraduationCap className="h-3.5 w-3.5 shrink-0" /> Закрепить по SRS
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-1.5 lg:flex lg:items-center lg:justify-between lg:gap-2 lg:space-y-0">
+              <div className="grid grid-cols-3 gap-1.5 lg:flex lg:items-center">
+                <button
+                  type="button"
+                  disabled={drillCompleted}
+                  onClick={() => setDrillHint(true)}
+                  className="cf-btn gap-1 whitespace-nowrap px-1.5 py-1.5 text-xs lg:px-2.5"
+                >
+                  <Lightbulb className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Подсказка</span>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={hangingCheck.active}
+                  disabled={drillCompleted}
+                  onClick={hangingCheck.toggle}
+                  title="Проверить фигуры под угрозой (подсказка на текущий ход)"
+                  className={`cf-btn gap-1 whitespace-nowrap px-1.5 py-1.5 text-xs lg:px-2.5 ${hangingCheck.active ? 'cf-chip-active' : ''}`}
+                >
+                  <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{hangingCheck.buttonLabel}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPly(0);
+                    setDrillMistakes(0);
+                    setDrillCompleted(false);
+                    setDrillFeedback(null);
+                    hangingCheck.reset();
+                  }}
+                  className={`cf-btn gap-1 whitespace-nowrap px-1.5 py-1.5 text-xs lg:px-2.5 ${
+                    drillFeedback && !drillCompleted ? 'cf-btn-primary' : ''
+                  }`}
+                >
+                  <RotateCcw className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Заново</span>
+                </button>
+              </div>
+              <div className="cf-num text-center font-mono text-xs text-[var(--text-muted)] lg:ml-auto lg:text-right">
+                Ход {ply} / {activeBranch?.movesUci.length ?? 0} · ошибок: {drillMistakes}
+              </div>
+            </div>
+          )}
 
           {/* Mobile compact SRS drill feedback / grading on first screen */}
           {viewMode === 'drill' && (drillFeedback || drillCompleted) && (

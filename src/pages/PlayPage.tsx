@@ -810,45 +810,59 @@ export const PlayPage: React.FC<PlayPageProps> = ({
 
           <div className={coachEnabled ? 'pl-6 lg:pl-9' : ''}>{renderPlayerStrip(bottomSide)}</div>
 
-          {/* Match Action Controls — single balanced row on desktop, clean 2-row wrap on mobile */}
-          <div className={`${coachEnabled ? 'pl-6 lg:pl-9' : ''} flex flex-wrap items-center gap-1.5`}>
-            <button
-              type="button"
-              onClick={handleTakeback}
-              disabled={history.length === 0}
-              className="cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs"
-            >
-              <Undo2 className="h-3.5 w-3.5" /> Назад
-            </button>
-            {coachEnabled && (
+          {/* Match Action Controls — symmetric full-width grid on mobile, balanced single row on desktop */}
+          <div className={`${coachEnabled ? 'lg:pl-9' : ''} space-y-1.5 lg:flex lg:flex-wrap lg:items-center lg:gap-1.5 lg:space-y-0`}>
+            <div className={`grid gap-1.5 lg:contents ${coachEnabled ? 'grid-cols-3' : 'grid-cols-2'}`}>
               <button
                 type="button"
-                onClick={handleRequestHint}
-                disabled={!gameActive || botThinking || Boolean(resultBanner)}
-                className="cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs"
+                onClick={handleTakeback}
+                disabled={history.length === 0}
+                className="cf-btn whitespace-nowrap px-2 py-1.5 text-xs lg:px-2.5"
               >
-                <Lightbulb className="h-3.5 w-3.5" /> Подсказка
+                <Undo2 className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">Назад</span>
               </button>
-            )}
-            <button
-              type="button"
-              aria-pressed={hangingCheck.active}
-              onClick={hangingCheck.toggle}
-              disabled={!gameActive || botThinking || Boolean(resultBanner)}
-              title="Проверить фигуры под угрозой (подсказка на текущий ход)"
-              className={`cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs ${hangingCheck.active ? 'cf-chip-active' : ''}`}
-            >
-              <ShieldAlert className="h-3.5 w-3.5" /> {hangingCheck.buttonLabel}
-            </button>
-            <button
-              type="button"
-              onClick={() => setOrientation((o) => (o === 'w' ? 'b' : 'w'))}
-              className="cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs"
-            >
-              <FlipVertical2 className="h-3.5 w-3.5" /> Поворот
-            </button>
+              {coachEnabled && (
+                <button
+                  type="button"
+                  onClick={handleRequestHint}
+                  disabled={!gameActive || botThinking || Boolean(resultBanner)}
+                  className="cf-btn whitespace-nowrap px-2 py-1.5 text-xs lg:px-2.5"
+                >
+                  <Lightbulb className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Подсказка</span>
+                </button>
+              )}
+              <button
+                type="button"
+                aria-pressed={hangingCheck.active}
+                onClick={hangingCheck.toggle}
+                disabled={!gameActive || botThinking || Boolean(resultBanner)}
+                title="Проверить фигуры под угрозой (подсказка на текущий ход)"
+                className={`cf-btn whitespace-nowrap px-2 py-1.5 text-xs lg:px-2.5 ${hangingCheck.active ? 'cf-chip-active' : ''}`}
+              >
+                <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{hangingCheck.buttonLabel}</span>
+              </button>
+            </div>
 
-            <div className="ml-auto flex flex-wrap items-center gap-1.5">
+            <div
+              className={`grid gap-1.5 lg:ml-auto lg:flex lg:items-center ${
+                gameActive && !resultBanner && history.length > 0
+                  ? 'grid-cols-3'
+                  : (gameActive && !resultBanner) || history.length > 0
+                    ? 'grid-cols-2'
+                    : 'grid-cols-1'
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => setOrientation((o) => (o === 'w' ? 'b' : 'w'))}
+                className="cf-btn whitespace-nowrap px-2 py-1.5 text-xs lg:px-2.5"
+              >
+                <FlipVertical2 className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">Поворот</span>
+              </button>
               {gameActive && !resultBanner && (
                 <button
                   type="button"
@@ -861,18 +875,20 @@ export const PlayPage: React.FC<PlayPageProps> = ({
                     setGameActive(false);
                     awardSparringXpIfEligible(history.length);
                   }}
-                  className="cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs text-[var(--text-secondary)]"
+                  className="cf-btn whitespace-nowrap px-2 py-1.5 text-xs text-[var(--text-secondary)] lg:px-2.5"
                 >
-                  <Flag className="h-3.5 w-3.5" /> Сдаться
+                  <Flag className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Сдаться</span>
                 </button>
               )}
               {history.length > 0 && (
                 <button
                   type="button"
                   onClick={handleSaveToAnalyze}
-                  className="cf-btn cf-btn-primary whitespace-nowrap px-2.5 py-1.5 text-xs"
+                  className="cf-btn cf-btn-primary whitespace-nowrap px-2 py-1.5 text-xs lg:px-2.5"
                 >
-                  <LineChart className="h-3.5 w-3.5" /> В Анализ
+                  <LineChart className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">В Анализ</span>
                 </button>
               )}
             </div>

@@ -40,7 +40,7 @@ import type {
 import { parseMultiPgn } from '../chess/pgnParser';
 import { sanitizeWoodpeckerSet } from '../training/woodpecker';
 
-export const APP_CACHE_NAME = 'chessforge-v1.2.2';
+export const APP_CACHE_NAME = 'chessforge-v1.2.3';
 export const MAX_BACKUP_FILE_BYTES = 25 * 1024 * 1024; // 25 MiB
 const MAX_BACKUP_GAMES = 5000;
 const MAX_BACKUP_OPPONENTS = 500;

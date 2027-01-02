@@ -143,17 +143,17 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   ];
 
   return (
-    <div className="mx-auto w-full max-w-[1380px] flex-1 space-y-5 px-3.5 py-3.5 lg:space-y-6 lg:px-6 lg:py-6">
+    <div className="mx-auto w-full max-w-[1380px] flex-1 space-y-4 px-3 py-2.5 sm:px-4 sm:py-4 lg:space-y-6 lg:px-6 lg:py-6">
       {/* TOP GRID: League + 7-day chain (left) & Daily Quest Path (right) */}
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[400px_minmax(0,1fr)] lg:gap-6">
+      <div className="cf-mobile-stage flex flex-col justify-start gap-2.5 lg:grid lg:grid-cols-[400px_minmax(0,1fr)] lg:items-start lg:gap-6">
         {/* League & 7-Day Activity Chain (Obsidian Club) */}
-        <section className="cf-card-hero p-4 sm:p-5">
-          <div className="flex items-start justify-between gap-3">
+        <section className="cf-card-hero p-3.5 sm:p-5">
+          <div className="flex items-start justify-between gap-2.5">
             <div className="min-w-0">
-              <h1 className="font-display text-2xl font-semibold leading-tight tracking-tight text-[var(--text-primary)]">
+              <h1 className="font-display text-xl font-semibold leading-tight tracking-tight text-[var(--text-primary)] sm:text-2xl">
                 {rank.title}
               </h1>
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-secondary)]">
+              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-[var(--text-secondary)]">
                 <span className="inline-flex items-center gap-1 font-medium text-[var(--accent-streak)]">
                   <Flame className="h-3.5 w-3.5 fill-current" />
                   <span className="cf-num font-mono font-bold">{quest.dailyStreak}</span>
@@ -171,7 +171,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 <span className="text-[11px] font-semibold opacity-75">/100</span>
               </div>
               {rank.nextTitle && rank.nextMinScore !== undefined && (
-                <div className="mt-1 text-[10px] font-medium text-[var(--text-secondary)]">
+                <div className="mt-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
                   до {rank.nextTitleGenitive ?? rank.nextTitle}: {Math.max(0, rank.nextMinScore - skills.overallScore)}
                 </div>
               )}
@@ -180,7 +180,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
           {/* 7-day chain Пн..Вс */}
           <div
-            className="mt-4 grid grid-cols-7 gap-1.5"
+            className="mt-3 grid grid-cols-7 gap-1 sm:mt-4 sm:gap-1.5"
             aria-label="Активность за текущую неделю"
           >
             {quest.weekChain.map((day) => {
@@ -195,11 +195,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               return (
                 <div
                   key={day.dateKey}
-                  className="flex flex-col items-center gap-1.5"
+                  className="flex flex-col items-center gap-1 sm:gap-1.5"
                   title={`${day.label} (${day.dateKey}): ${day.xp} XP`}
                 >
                   <div
-                    className={`cf-num flex h-8 w-8 items-center justify-center rounded-full border font-mono text-[11px] font-bold transition ${circleClass} ${
+                    className={`cf-num flex h-7 w-7 items-center justify-center rounded-full border font-mono text-[11px] font-bold transition sm:h-8 sm:w-8 ${circleClass} ${
                       day.isFuture ? 'opacity-45' : ''
                     }`}
                   >
@@ -218,14 +218,14 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           </div>
 
           {/* Compact stats strip without nested bordered boxes */}
-          <div className="mt-4 grid grid-cols-3 gap-2 border-t border-[var(--border-subtle)] pt-3.5">
+          <div className="mt-3 grid grid-cols-3 gap-2 border-t border-[var(--border-subtle)] pt-2.5 sm:mt-4 sm:pt-3.5">
             <button
               type="button"
               onClick={() => onNavigate('tactics')}
-              className="rounded-xl bg-[var(--bg-elevated)] px-2.5 py-2 text-left transition hover:bg-[var(--bg-hover)]"
+              className="rounded-xl bg-[var(--bg-elevated)] px-2.5 py-1.5 text-left transition hover:bg-[var(--bg-hover)] sm:py-2"
             >
               <div className="text-[11px] text-[var(--text-muted)]">Задачи</div>
-              <div className="cf-num mt-0.5 font-mono text-base font-bold text-[var(--text-primary)]">
+              <div className="cf-num mt-0.5 font-mono text-sm font-bold text-[var(--text-primary)] sm:text-base">
                 {trainingProfile.solvedCount}
               </div>
             </button>
@@ -233,10 +233,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('openings')}
-              className="rounded-xl bg-[var(--bg-elevated)] px-2.5 py-2 text-left transition hover:bg-[var(--bg-hover)]"
+              className="rounded-xl bg-[var(--bg-elevated)] px-2.5 py-1.5 text-left transition hover:bg-[var(--bg-hover)] sm:py-2"
             >
               <div className="text-[11px] text-[var(--text-muted)]">SRS повтор</div>
-              <div className="cf-num mt-0.5 font-mono text-base font-bold text-[var(--accent-azure)]">
+              <div className="cf-num mt-0.5 font-mono text-sm font-bold text-[var(--accent-azure)] sm:text-base">
                 {dueOpenings.length}
               </div>
             </button>
@@ -244,10 +244,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('analyze')}
-              className="rounded-xl bg-[var(--bg-elevated)] px-2.5 py-2 text-left transition hover:bg-[var(--bg-hover)]"
+              className="rounded-xl bg-[var(--bg-elevated)] px-2.5 py-1.5 text-left transition hover:bg-[var(--bg-hover)] sm:py-2"
             >
               <div className="text-[11px] text-[var(--text-muted)]">Партии</div>
-              <div className="cf-num mt-0.5 font-mono text-base font-bold text-[var(--text-primary)]">
+              <div className="cf-num mt-0.5 font-mono text-sm font-bold text-[var(--text-primary)] sm:text-base">
                 {games.length}
               </div>
             </button>
@@ -255,7 +255,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         </section>
 
         {/* Daily Quest Path (Pulse Arena) */}
-        <section className="cf-card p-4 sm:p-5">
+        <section className="cf-card p-3.5 sm:p-5">
           <div className="flex items-baseline justify-between gap-2">
             <div className="flex items-baseline gap-2.5">
               <h2 className="text-base font-bold tracking-tight">Маршрут дня</h2>
@@ -269,7 +269,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           </div>
 
           <div
-            className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-[var(--bg-primary)]"
+            className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[var(--bg-primary)] sm:mt-2.5 sm:h-2.5"
             role="progressbar"
             aria-valuenow={quest.todayXp}
             aria-valuemin={0}
@@ -283,9 +283,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           </div>
 
           {/* 4-Step Vertical Quest Path */}
-          <div className="relative mt-4 space-y-2">
+          <div className="relative mt-2.5 space-y-1.5 sm:mt-4 sm:space-y-2">
             <div
-              className="pointer-events-none absolute bottom-6 left-[25px] top-6 w-0.5 bg-[var(--border-strong)]"
+              className="pointer-events-none absolute bottom-5 left-[24px] top-5 w-0.5 bg-[var(--border-strong)] sm:bottom-6 sm:left-[25px] sm:top-6"
               aria-hidden="true"
             />
             {quest.steps.map((step) => {
@@ -296,14 +296,14 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                   key={step.id}
                   type="button"
                   onClick={() => onNavigate(step.targetSection)}
-                  className={`relative flex min-h-[58px] w-full items-center gap-3 rounded-2xl border px-3 py-2.5 text-left transition ${
+                  className={`relative flex min-h-[48px] w-full items-center gap-2.5 rounded-xl border px-2.5 py-1.5 text-left transition sm:min-h-[58px] sm:gap-3 sm:rounded-2xl sm:px-3 sm:py-2.5 ${
                     isCurrent
                       ? 'border-[var(--accent-primary)] bg-[var(--accent-primary-soft)]'
                       : 'border-transparent bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)]'
                   }`}
                 >
                   <span
-                    className={`cf-num relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 font-mono text-xs font-extrabold ${
+                    className={`cf-num relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 font-mono text-[11px] font-extrabold sm:h-7 sm:w-7 sm:text-xs ${
                       isDone
                         ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
                         : isCurrent
@@ -316,19 +316,19 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
                   <span className="min-w-0 flex-1">
                     <span
-                      className={`block truncate text-[13px] font-semibold leading-snug ${
+                      className={`block truncate text-[12.5px] font-semibold leading-snug sm:text-[13px] ${
                         isDone ? 'text-[var(--text-secondary)]' : 'text-[var(--text-primary)]'
                       }`}
                     >
                       {step.title}
                     </span>
-                    <span className="mt-0.5 block truncate text-[11.5px] text-[var(--text-muted)]">
+                    <span className="block truncate text-[11px] text-[var(--text-muted)] sm:mt-0.5 sm:text-[11.5px]">
                       {step.subtitle}
                     </span>
                   </span>
 
                   <span
-                    className={`cf-num shrink-0 rounded-lg px-2 py-1 font-mono text-[11px] font-bold ${
+                    className={`cf-num shrink-0 rounded-lg px-2 py-0.5 font-mono text-[10.5px] font-bold sm:py-1 sm:text-[11px] ${
                       isDone
                         ? 'bg-[var(--accent-emerald-soft)] text-[var(--accent-emerald)]'
                         : 'bg-[var(--accent-streak-soft)] text-[var(--accent-streak)]'
@@ -342,7 +342,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           </div>
 
           {/* Single Primary CTA on Screen */}
-          <div className="mt-4">
+          <div className="mt-3 sm:mt-4">
             <button
               type="button"
               onClick={() => onNavigate(quest.nextStep.targetSection)}
