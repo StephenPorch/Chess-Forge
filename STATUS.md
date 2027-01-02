@@ -1,8 +1,8 @@
 # STATUS.md — ChessForge
 
-- **Текущая версия:** `v1.2.0` (редизайн Obsidian Club × Pulse Arena в 4 волны: 3 палитры UI, парящий мобильный док, `BottomSheet`, честная геймификация `dailyQuest.ts`, one-screen `Tactics`/`Analyze`, SW `chessforge-v1.2.0`)
+- **Текущая версия:** `v1.2.1` (подсветка фигур под угрозой выключена по умолчанию + кнопка проверки «Угрозы» с автосбросом на ход во всех игровых/тренировочных режимах, SW `chessforge-v1.2.1`)
 - **Репозиторий / PWA:** `https://github.com/StephenPorch/Chess-Forge` · `https://stephenporch.github.io/Chess-Forge/` · локально в 1 клик `Запустить ChessForge.cmd` (`http://127.0.0.1:4173/`)
-- **Последнее обновление:** 2027-01-01
+- **Последнее обновление:** 2027-01-02
 
 ## Дорожная карта
 - [x] **Этап 1 (завершён):** Каркас PWA (`React 18 + TS + Vite 5 + Tailwind 3 + Dexie`), интерактивная доска со всеми визуальными слоями (стрелки 5 типов, висящие фигуры, карта контроля, Eval Bar, бейджи ходов, ПКМ, звуки, 3 режима нотации), однопоточный `Stockfish 19 Lite WASM` (1,85 МБ, MultiPV), AST-парсер мульти-PGN (варианты, комментарии, NAGs, `[%cal]`/`[%csl]`), импорт файлов/текста/FEN/Lichess/Chess.com, словарь ECO (`3 865` линий), авто-разбор партий, офлайн-комментатор и редактор позиции.
@@ -24,3 +24,7 @@
   - **Волна 3 (one-screen Тактика и Анализ):** мобильный one-screen без вертикального скролла доски на `390×844` — прогресс-бар сессии/Дятла, комбо-пилюля `×N комбо`, живой баннер фидбэка под доской и 1 ряд кнопок ≥ 44 px в `TacticsPage`; однострочная лента ходов, узкий `EvalBar` (`16 px`), компактная строка `SF19`, 4 кнопки и `BottomSheet` «Слои» в `AnalyzePage`; `CLS = 0` при выборе ходов в `MoveTree`.
   - **Волна 4 (остальные экраны, XP и PWA):** единые токены, touch targets ≥ 44 px, чистка `deslop-ui` (удалены `Sparkles`, эмодзи и `#121212`) и запись `dailyActivity` XP во всех 6 оставшихся разделах и компонентах; SW `chessforge-v1.2.0` + актуальный `precache-manifest.json`.
   - **Верификация:** `tsc --noEmit && vite build` (`0` ошибок/warnings), `41/41` unit-тестов, `validate:content` (`0` ошибок), живой аудит headless Chrome в 3 палитрах (`obsidian`, `arena`, `pulse`) на `390×844`, `1024×768` и `1440×900` (`0` console errors, `0` horizontal overflow, one-screen fit подтверждён).
+- [x] **v1.2.1 (честная проверка фигур под угрозой по кнопке):**
+  - `src/storage/db.ts`: `DEFAULT_PREFERENCES.overlays.showHangingPieces` переведён в `false` (включая старые бэкапы без этого поля).
+  - `src/utils/useHangingCheck.ts`: локальный per-position хук, который всегда стартует с `false`, сбрасывается при смене `FEN` и не раскрывает счётчик угроз до явного нажатия.
+  - Кнопка проверки «Угрозы» (с иконкой `ShieldAlert` и откликом `Угрозы (N)` / `Угроз нет`) добавлена во все 7 игровых и тренировочных режимов (`PlayPage`, `TacticsPage`, `OpeningsPage`, `StudiesPage`, `LessonsPage`, `ScoutingPage` задачи, `AntiOpeningDrill`); в `AnalyzePage` слой «Висящие» также выключен по умолчанию. SW обновлён до `chessforge-v1.2.1`.

@@ -12,6 +12,7 @@ import {
   Loader2,
   Plus,
   RefreshCw,
+  ShieldAlert,
   ShieldCheck,
   Square as SquareIcon,
   Swords,
@@ -45,6 +46,7 @@ import {
 import { loadLegendPresets, type LegendBundleItem } from '../storage/legendsLoader';
 import { formatSan } from '../utils/notation';
 import { playChessSound } from '../utils/sound';
+import { useHangingCheck } from '../utils/useHangingCheck';
 import { AntiOpeningDrill } from '../components/AntiOpeningDrill';
 import { InteractiveBoard } from '../components/InteractiveBoard';
 import { LlmCoachPanel } from '../components/LlmCoachPanel';
@@ -129,6 +131,7 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
   const [puzzleState, setPuzzleState] = useState<'solving' | 'solved' | 'wrong'>('solving');
   const [puzzleHintShown, setPuzzleHintShown] = useState(false);
   const [solvedPuzzleIds, setSolvedPuzzleIds] = useState<Set<string>>(new Set());
+  const puzzleHangingCheck = useHangingCheck(puzzleFen ?? '');
 
   useEffect(() => {
     let cancelled = false;
@@ -1141,7 +1144,11 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
                       orientation={activePuzzle.sideToMove}
                       interactive={puzzleState !== 'solved'}
                       arrows={puzzleArrows}
-                      overlays={{ ...prefs.overlays, showControlHeatmap: false }}
+                      overlays={{
+                        ...prefs.overlays,
+                        showControlHeatmap: false,
+                        showHangingPieces: puzzleHangingCheck.active,
+                      }}
                       onMove={handlePuzzleMove}
                     />
                   </div>
@@ -1231,6 +1238,16 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
                         className="cf-btn text-xs"
                       >
                         <Lightbulb className="h-3.5 w-3.5" /> Подсказка
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={puzzleHangingCheck.active}
+                        onClick={puzzleHangingCheck.toggle}
+                        disabled={puzzleState === 'solved'}
+                        title="Проверить фигуры под угрозой (подсказка на текущую задачу)"
+                        className={`cf-btn text-xs ${puzzleHangingCheck.active ? 'cf-chip-active' : ''}`}
+                      >
+                        <ShieldAlert className="h-3.5 w-3.5" /> {puzzleHangingCheck.buttonLabel}
                       </button>
                       {puzzleIdx + 1 < activeProfile.puzzles.length && (
                         <button

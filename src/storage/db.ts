@@ -40,7 +40,7 @@ import type {
 import { parseMultiPgn } from '../chess/pgnParser';
 import { sanitizeWoodpeckerSet } from '../training/woodpecker';
 
-export const APP_CACHE_NAME = 'chessforge-v1.2.0';
+export const APP_CACHE_NAME = 'chessforge-v1.2.1';
 export const MAX_BACKUP_FILE_BYTES = 25 * 1024 * 1024; // 25 MiB
 const MAX_BACKUP_GAMES = 5000;
 const MAX_BACKUP_OPPONENTS = 500;
@@ -96,7 +96,7 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
     showEvalBar: true,
     showBestArrow: true,
     showThreatArrow: true,
-    showHangingPieces: true,
+    showHangingPieces: false,
     showControlHeatmap: false,
     showMoveBadges: true,
     showCoordinates: true,

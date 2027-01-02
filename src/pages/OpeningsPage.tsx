@@ -10,6 +10,7 @@ import {
   Lightbulb,
   Plus,
   RotateCcw,
+  ShieldAlert,
 } from 'lucide-react';
 import type { BoardArrow, Color, PieceSymbol, Square, UserPreferences } from '../types/chess';
 import type {
@@ -30,6 +31,7 @@ import {
 } from '../training/srs';
 import { formatSan } from '../utils/notation';
 import { playChessSound } from '../utils/sound';
+import { useHangingCheck } from '../utils/useHangingCheck';
 import { InteractiveBoard } from '../components/InteractiveBoard';
 import { ModalDialog } from '../components/ModalDialog';
 
@@ -137,6 +139,8 @@ export const OpeningsPage: React.FC<OpeningsPageProps> = ({
     }
     return { currentFen: c.fen(), lastMove: lm };
   }, [activeBranch, ply]);
+
+  const hangingCheck = useHangingCheck(currentFen);
 
   // In Drill mode: auto-play opponent's half-moves!
   useEffect(() => {
@@ -439,7 +443,11 @@ export const OpeningsPage: React.FC<OpeningsPageProps> = ({
             interactive={viewMode === 'drill' && !drillCompleted}
             lastMove={lastMove}
             arrows={boardArrows}
-            overlays={{ ...prefs.overlays, showControlHeatmap: false }}
+            overlays={{
+              ...prefs.overlays,
+              showControlHeatmap: false,
+              showHangingPieces: hangingCheck.active,
+            }}
             onMove={handleDrillMove}
           />
 
@@ -470,6 +478,15 @@ export const OpeningsPage: React.FC<OpeningsPageProps> = ({
                   <button type="button" onClick={() => setPly(0)} className="cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs">
                     <RotateCcw className="h-3.5 w-3.5" /> Сначала
                   </button>
+                  <button
+                    type="button"
+                    aria-pressed={hangingCheck.active}
+                    onClick={hangingCheck.toggle}
+                    title="Проверить фигуры под угрозой"
+                    className={`cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs ${hangingCheck.active ? 'cf-chip-active' : ''}`}
+                  >
+                    <ShieldAlert className="h-3.5 w-3.5" /> {hangingCheck.buttonLabel}
+                  </button>
                 </div>
                 <button
                   type="button"
@@ -489,6 +506,16 @@ export const OpeningsPage: React.FC<OpeningsPageProps> = ({
                     className="cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs"
                   >
                     <Lightbulb className="h-3.5 w-3.5" /> Подсказка
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={hangingCheck.active}
+                    disabled={drillCompleted}
+                    onClick={hangingCheck.toggle}
+                    title="Проверить фигуры под угрозой (подсказка на текущий ход)"
+                    className={`cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs ${hangingCheck.active ? 'cf-chip-active' : ''}`}
+                  >
+                    <ShieldAlert className="h-3.5 w-3.5" /> {hangingCheck.buttonLabel}
                   </button>
                   <button
                     type="button"

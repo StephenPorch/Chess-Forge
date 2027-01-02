@@ -1878,7 +1878,7 @@ test('uiPalette helpers and validateBackupSnapshot stay 100% backward-compatible
     targetElo: 1400,
     engineDepth: 14,
     engineMultiPv: 3,
-    overlays: { ...DEFAULT_PREFERENCES.overlays },
+    overlays: { soundEnabled: true },
   };
   const legacyProfile = { ...DEFAULT_TRAINING_PROFILE };
   delete legacyProfile.dailyActivity;
@@ -1891,6 +1891,8 @@ test('uiPalette helpers and validateBackupSnapshot stay 100% backward-compatible
   });
   assert.equal(legacySnap.skippedCount, 0);
   assert.equal(legacySnap.prefs?.uiPalette, 'obsidian');
+  assert.equal(DEFAULT_PREFERENCES.overlays.showHangingPieces, false);
+  assert.equal(legacySnap.prefs?.overlays.showHangingPieces, false);
   assert.deepEqual(legacySnap.trainingProfile?.dailyActivity, {});
 
   // 2. Modern backup with uiPalette + dailyActivity round-trips cleanly and strips bad keys

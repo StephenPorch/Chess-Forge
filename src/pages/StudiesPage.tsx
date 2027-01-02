@@ -8,6 +8,7 @@ import {
   LineChart,
   Loader2,
   RotateCcw,
+  ShieldAlert,
   Swords,
   Wand2,
 } from 'lucide-react';
@@ -18,6 +19,7 @@ import { stockfish } from '../engine/stockfishClient';
 import { loadStudiesLibrary } from '../storage/contentLoader';
 import { recordDailyActivity } from '../training/dailyQuest';
 import { playChessSound } from '../utils/sound';
+import { useHangingCheck } from '../utils/useHangingCheck';
 import { EvalBar } from '../components/EvalBar';
 import { InteractiveBoard } from '../components/InteractiveBoard';
 
@@ -57,6 +59,7 @@ export const StudiesPage: React.FC<StudiesPageProps> = ({
   const [playoutBusy, setPlayoutBusy] = useState(false);
   const [playoutEval, setPlayoutEval] = useState<{ cp?: number; mate?: number }>({});
   const [playoutEnd, setPlayoutEnd] = useState<string | null>(null);
+  const hangingCheck = useHangingCheck(fen);
   const abortRef = useRef<AbortController | null>(null);
   const replyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -104,6 +107,7 @@ export const StudiesPage: React.FC<StudiesPageProps> = ({
     setStepIdx(0);
     setLastMove(undefined);
     setHintTier(0);
+    hangingCheck.reset();
     setStatus('solving');
     if (st) setFen(st.fen);
   };
@@ -406,7 +410,11 @@ export const StudiesPage: React.FC<StudiesPageProps> = ({
                 interactive={mode === 'idea' ? status !== 'solved' : !playoutBusy && !playoutEnd}
                 lastMove={lastMove}
                 arrows={arrows}
-                overlays={{ ...prefs.overlays, showControlHeatmap: false }}
+                overlays={{
+                  ...prefs.overlays,
+                  showControlHeatmap: false,
+                  showHangingPieces: hangingCheck.active,
+                }}
                 onMove={mode === 'idea' ? handleIdeaMove : handlePlayoutMove}
               />
             </div>
@@ -425,6 +433,16 @@ export const StudiesPage: React.FC<StudiesPageProps> = ({
                   <Lightbulb className="h-3.5 w-3.5" /> Подсказка ({hintTier}/3)
                 </button>
               )}
+              <button
+                type="button"
+                aria-pressed={hangingCheck.active}
+                disabled={!activeStudy || (mode === 'idea' ? status === 'solved' : Boolean(playoutEnd))}
+                onClick={hangingCheck.toggle}
+                title="Проверить фигуры под угрозой (подсказка на текущий ход)"
+                className={`cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs ${hangingCheck.active ? 'cf-chip-active' : ''}`}
+              >
+                <ShieldAlert className="h-3.5 w-3.5" /> {hangingCheck.buttonLabel}
+              </button>
               <button
                 type="button"
                 onClick={() => activeStudy && resetStudy(activeStudy, mode)}

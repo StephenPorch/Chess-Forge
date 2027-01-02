@@ -12,6 +12,7 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
+  ShieldAlert,
   SlidersHorizontal,
   Trash2,
   Trophy,
@@ -37,6 +38,7 @@ import {
   startNextWoodpeckerCycle,
 } from '../training/woodpecker';
 import { playChessSound } from '../utils/sound';
+import { useHangingCheck } from '../utils/useHangingCheck';
 import { BottomSheet } from '../components/BottomSheet';
 import { InteractiveBoard } from '../components/InteractiveBoard';
 import { ModalDialog } from '../components/ModalDialog';
@@ -96,6 +98,7 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
   const [hadMistake, setHadMistake] = useState(false);
   const [hintShown, setHintShown] = useState(false);
   const [lastDelta, setLastDelta] = useState<number | null>(null);
+  const hangingCheck = useHangingCheck(fen);
   const puzzleStartRef = useRef<number>(Date.now());
   const moveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const outcomeRecordedRef = useRef<boolean>(false);
@@ -155,6 +158,7 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
     }
     setCurrentPuzzle(p);
     setHintShown(false);
+    hangingCheck.reset();
     setHadMistake(false);
     setLastDelta(null);
     puzzleStartRef.current = Date.now();
@@ -461,7 +465,11 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
       return {
         tone: 'wrong' as const,
         title: 'Неточный ход',
-        sub: 'Задача добавлена в SRS. Попробуйте снова или возьмите подсказку',
+        sub: hangingCheck.active
+          ? hangingCheck.count > 0
+            ? `Под угрозой: ${hangingCheck.count} фиг. Попробуйте снова или возьмите подсказку`
+            : 'Фигур под прямой угрозой нет. Попробуйте снова или возьмите подсказку'
+          : 'Задача добавлена в SRS. Попробуйте снова или возьмите подсказку',
       };
     }
     if (status === 'revealed') {
@@ -481,7 +489,11 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
       sub:
         hintShown
           ? 'Стрелка указывает сильнейший ход позиции'
-          : 'Проверьте форсированные ходы: шахи, взятия и угрозы',
+          : hangingCheck.active
+            ? hangingCheck.count > 0
+              ? `Проверка угроз: под боем ${hangingCheck.count} фиг.`
+              : 'Проверка угроз: незащищённых фигур нет'
+            : 'Проверьте форсированные ходы: шахи, взятия и угрозы',
     };
   })();
 
@@ -770,7 +782,11 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
               }
               lastMove={lastMove}
               arrows={arrows}
-              overlays={{ ...prefs.overlays, showControlHeatmap: false }}
+              overlays={{
+                ...prefs.overlays,
+                showControlHeatmap: false,
+                showHangingPieces: hangingCheck.active,
+              }}
               onMove={handleUserMove}
             />
 
@@ -872,7 +888,18 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+            <div className="grid grid-cols-[1.05fr_1.15fr_1fr_44px] gap-1.5 sm:grid-cols-4 sm:gap-2">
+              <button
+                type="button"
+                aria-pressed={hangingCheck.active}
+                disabled={!currentPuzzle}
+                onClick={hangingCheck.toggle}
+                title="Проверить фигуры под угрозой (подсказка на текущий ход)"
+                className={`cf-btn cf-btn-touch gap-1 px-1.5 text-xs ${hangingCheck.active ? 'cf-chip-active' : ''}`}
+              >
+                <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{hangingCheck.buttonLabel}</span>
+              </button>
               <button
                 type="button"
                 disabled={!currentPuzzle}
@@ -894,6 +921,8 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
               <button
                 type="button"
                 disabled={!currentPuzzle}
+                aria-label="Открыть в Анализе"
+                title="Открыть позицию в Анализе"
                 onClick={() =>
                   currentPuzzle &&
                   onOpenInAnalyzer(
@@ -903,7 +932,7 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
                 className="cf-btn cf-btn-touch gap-1 px-1.5 text-xs"
               >
                 <LineChart className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">В Анализ</span>
+                <span className="hidden truncate sm:inline">В Анализ</span>
               </button>
             </div>
           )}

@@ -9,6 +9,7 @@ import {
   Lightbulb,
   Loader2,
   RotateCcw,
+  ShieldAlert,
   Swords,
   Target,
   Undo2,
@@ -31,6 +32,7 @@ import { computeBotMove } from '../engine/mimicryEngine';
 import { stockfish } from '../engine/stockfishClient';
 import { formatEval, formatSan } from '../utils/notation';
 import { playChessSound } from '../utils/sound';
+import { useHangingCheck } from '../utils/useHangingCheck';
 import { InteractiveBoard } from './InteractiveBoard';
 
 interface AntiOpeningDrillProps {
@@ -138,6 +140,7 @@ export const AntiOpeningDrill: React.FC<AntiOpeningDrillProps> = ({
   const oppAbortRef = useRef<AbortController | null>(null);
 
   const fen = history.length > 0 ? history[history.length - 1].fenAfter : START_FEN;
+  const hangingCheck = useHangingCheck(fen);
   const plyIdx = history.length;
   const lastMove = useMemo(() => {
     if (history.length === 0) return undefined;
@@ -662,7 +665,11 @@ export const AntiOpeningDrill: React.FC<AntiOpeningDrillProps> = ({
           interactive={!completed && turn === userColor && !isCheckingMove && !isOpponentThinking}
           lastMove={lastMove}
           arrows={hintArrows}
-          overlays={{ ...overlays, showControlHeatmap: false }}
+          overlays={{
+            ...overlays,
+            showControlHeatmap: false,
+            showHangingPieces: hangingCheck.active,
+          }}
           onMove={handleUserMove}
         />
       </div>
@@ -908,6 +915,16 @@ export const AntiOpeningDrill: React.FC<AntiOpeningDrillProps> = ({
             className={`cf-btn text-xs ${showHint ? 'cf-chip-active' : ''}`}
           >
             <Lightbulb className="h-3.5 w-3.5" /> Подсказка SF
+          </button>
+          <button
+            type="button"
+            aria-pressed={hangingCheck.active}
+            onClick={hangingCheck.toggle}
+            disabled={completed}
+            title="Проверить фигуры под угрозой (подсказка на текущий ход)"
+            className={`cf-btn text-xs ${hangingCheck.active ? 'cf-chip-active' : ''}`}
+          >
+            <ShieldAlert className="h-3.5 w-3.5" /> {hangingCheck.buttonLabel}
           </button>
           <button
             type="button"

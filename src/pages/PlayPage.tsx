@@ -11,6 +11,7 @@ import {
   Loader2,
   Play,
   RotateCcw,
+  ShieldAlert,
   ShieldCheck,
   Swords,
   Undo2,
@@ -31,6 +32,7 @@ import { stockfish } from '../engine/stockfishClient';
 import { loadLegendPresets } from '../storage/legendsLoader';
 import { formatSan } from '../utils/notation';
 import { playChessSound } from '../utils/sound';
+import { useHangingCheck } from '../utils/useHangingCheck';
 import { EvalBar } from '../components/EvalBar';
 import { InteractiveBoard } from '../components/InteractiveBoard';
 
@@ -125,6 +127,7 @@ export const PlayPage: React.FC<PlayPageProps> = ({
   const [whiteSec, setWhiteSec] = useState(0);
   const [blackSec, setBlackSec] = useState(0);
   const [matchNonce, setMatchNonce] = useState(0);
+  const hangingCheck = useHangingCheck(fen);
 
   const botAbortRef = useRef<AbortController | null>(null);
   const hintAbortRef = useRef<AbortController | null>(null);
@@ -201,6 +204,7 @@ export const PlayPage: React.FC<PlayPageProps> = ({
     setBotThinking(false);
     setResultBanner(null);
     setCoachHintArrow(null);
+    hangingCheck.reset();
     setLiveEval({});
     setActiveTc(matchTc);
     setWhiteSec(matchTc.initialSec);
@@ -773,7 +777,7 @@ export const PlayPage: React.FC<PlayPageProps> = ({
                 overlays={{
                   ...prefs.overlays,
                   showControlHeatmap: false,
-                  showHangingPieces: coachEnabled && prefs.overlays.showHangingPieces,
+                  showHangingPieces: hangingCheck.active,
                 }}
                 onMove={handleUserMove}
               />
@@ -803,35 +807,43 @@ export const PlayPage: React.FC<PlayPageProps> = ({
 
           <div className={coachEnabled ? 'pl-6 lg:pl-9' : ''}>{renderPlayerStrip(bottomSide)}</div>
 
-          {/* Match Action Controls — single balanced row on desktop, clean wrap on mobile */}
-          <div className={`${coachEnabled ? 'pl-6 lg:pl-9' : ''} flex flex-wrap items-center justify-between gap-2`}>
-            <div className="flex flex-wrap items-center gap-1.5">
+          {/* Match Action Controls — single balanced row on desktop, clean 2-row wrap on mobile */}
+          <div className={`${coachEnabled ? 'pl-6 lg:pl-9' : ''} flex flex-wrap items-center gap-1.5`}>
+            <button
+              type="button"
+              onClick={handleTakeback}
+              disabled={history.length === 0}
+              className="cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs"
+            >
+              <Undo2 className="h-3.5 w-3.5" /> Назад
+            </button>
+            {coachEnabled && (
               <button
                 type="button"
-                onClick={handleTakeback}
-                disabled={history.length === 0}
+                onClick={handleRequestHint}
+                disabled={!gameActive || botThinking || Boolean(resultBanner)}
                 className="cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs"
               >
-                <Undo2 className="h-3.5 w-3.5" /> Назад
+                <Lightbulb className="h-3.5 w-3.5" /> Подсказка
               </button>
-              {coachEnabled && (
-                <button
-                  type="button"
-                  onClick={handleRequestHint}
-                  disabled={!gameActive || botThinking || Boolean(resultBanner)}
-                  className="cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs"
-                >
-                  <Lightbulb className="h-3.5 w-3.5" /> Подсказка
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setOrientation((o) => (o === 'w' ? 'b' : 'w'))}
-                className="cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs"
-              >
-                <FlipVertical2 className="h-3.5 w-3.5" /> Поворот
-              </button>
-            </div>
+            )}
+            <button
+              type="button"
+              aria-pressed={hangingCheck.active}
+              onClick={hangingCheck.toggle}
+              disabled={!gameActive || botThinking || Boolean(resultBanner)}
+              title="Проверить фигуры под угрозой (подсказка на текущий ход)"
+              className={`cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs ${hangingCheck.active ? 'cf-chip-active' : ''}`}
+            >
+              <ShieldAlert className="h-3.5 w-3.5" /> {hangingCheck.buttonLabel}
+            </button>
+            <button
+              type="button"
+              onClick={() => setOrientation((o) => (o === 'w' ? 'b' : 'w'))}
+              className="cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs"
+            >
+              <FlipVertical2 className="h-3.5 w-3.5" /> Поворот
+            </button>
 
             <div className="ml-auto flex flex-wrap items-center gap-1.5">
               {gameActive && !resultBanner && (

@@ -7,6 +7,7 @@ import {
   GraduationCap,
   Lightbulb,
   RotateCcw,
+  ShieldAlert,
   XCircle,
 } from 'lucide-react';
 import type { BoardArrow, PieceSymbol, Square, UserPreferences } from '../types/chess';
@@ -15,6 +16,7 @@ import { loadLessonsLibrary } from '../storage/contentLoader';
 import { recordDailyActivity } from '../training/dailyQuest';
 import { formatSan } from '../utils/notation';
 import { playChessSound } from '../utils/sound';
+import { useHangingCheck } from '../utils/useHangingCheck';
 import { InteractiveBoard } from '../components/InteractiveBoard';
 
 interface LessonsPageProps {
@@ -45,6 +47,7 @@ export const LessonsPage: React.FC<LessonsPageProps> = ({
   const [lastMove, setLastMove] = useState<{ from: Square; to: Square } | undefined>(undefined);
   const [quizState, setQuizState] = useState<'idle' | 'wrong' | 'passed'>('idle');
   const [showHint, setShowHint] = useState(false);
+  const hangingCheck = useHangingCheck(fen);
 
   useEffect(() => {
     let cancelled = false;
@@ -83,6 +86,7 @@ export const LessonsPage: React.FC<LessonsPageProps> = ({
     setLastMove(undefined);
     setQuizState('idle');
     setShowHint(false);
+    hangingCheck.reset();
   }, [activeStep?.id, activeStep?.fen]);
 
   const markLessonCompleted = (id: string) => {
@@ -278,7 +282,11 @@ export const LessonsPage: React.FC<LessonsPageProps> = ({
             lastMove={lastMove}
             arrows={arrows}
             circles={activeStep?.circles ?? []}
-            overlays={{ ...prefs.overlays, showControlHeatmap: false }}
+            overlays={{
+              ...prefs.overlays,
+              showControlHeatmap: false,
+              showHangingPieces: hangingCheck.active,
+            }}
             onMove={handleStepMove}
           />
 
@@ -292,6 +300,15 @@ export const LessonsPage: React.FC<LessonsPageProps> = ({
                 className="cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs"
               >
                 <ArrowLeft className="h-3.5 w-3.5 shrink-0" /> Назад
+              </button>
+              <button
+                type="button"
+                aria-pressed={hangingCheck.active}
+                onClick={hangingCheck.toggle}
+                title="Проверить фигуры под угрозой (подсказка на текущую позицию)"
+                className={`cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs ${hangingCheck.active ? 'cf-chip-active' : ''}`}
+              >
+                <ShieldAlert className="h-3.5 w-3.5 shrink-0" /> {hangingCheck.buttonLabel}
               </button>
               {activeStep?.quiz && (
                 <>
@@ -310,6 +327,7 @@ export const LessonsPage: React.FC<LessonsPageProps> = ({
                       setLastMove(undefined);
                       setQuizState('idle');
                       setShowHint(false);
+                      hangingCheck.reset();
                     }}
                     className="cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs"
                   >

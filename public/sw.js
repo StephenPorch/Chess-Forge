@@ -1,4 +1,4 @@
-const CACHE_NAME = 'chessforge-v1.2.0';
+const CACHE_NAME = 'chessforge-v1.2.1';
 const CORE_ASSETS = ['./', './index.html', './manifest.webmanifest'];
 const PRECACHE_MANIFEST_URL = './precache-manifest.json';
 
