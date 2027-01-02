@@ -3,6 +3,7 @@ import { Chess } from 'chess.js';
 import {
   ArrowRight,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Crosshair,
   Eye,
@@ -102,6 +103,7 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
   const puzzleStartRef = useRef<number>(Date.now());
   const moveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const outcomeRecordedRef = useRef<boolean>(false);
+  const detailsRef = useRef<HTMLElement>(null);
 
   const clearMoveTimer = () => {
     if (moveTimerRef.current) {
@@ -467,9 +469,9 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
         title: 'Неточный ход',
         sub: hangingCheck.active
           ? hangingCheck.count > 0
-            ? `Под угрозой: ${hangingCheck.count} фиг. Попробуйте снова или возьмите подсказку`
-            : 'Фигур под прямой угрозой нет. Попробуйте снова или возьмите подсказку'
-          : 'Задача добавлена в SRS. Попробуйте снова или возьмите подсказку',
+            ? `Под угрозой: ${hangingCheck.count} фиг. Сходите снова или нажмите «Заново»`
+            : 'Фигур под прямой угрозой нет. Сходите снова или нажмите «Заново»'
+          : 'Добавлено в SRS — сходите снова или нажмите «Заново»',
       };
     }
     if (status === 'revealed') {
@@ -696,9 +698,9 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
         )}
       </aside>
 
-      {/* CENTER: Mobile One-Screen Experience (Mode Switch + Progress/Combo + Board + Live Feedback + 1 Action Row) */}
-      <section className="order-1 flex min-w-0 flex-col items-center justify-start lg:order-2">
-        <div className="w-full min-w-0 max-w-[min(100%,620px)] space-y-2">
+      {/* CENTER: Mobile One-Screen Experience (Mode Switch + Progress/Combo + Board + Live Feedback + Action Rows) */}
+      <section className="cf-mobile-stage order-1 flex min-w-0 flex-col items-center justify-start lg:order-2">
+        <div className="flex w-full min-w-0 max-w-[min(100%,620px)] flex-1 flex-col space-y-2">
           {/* Mobile Compact Mode Switcher + Filter Button (< 1024px) */}
           <div className="flex items-center gap-1.5 lg:hidden">
             <div className="grid flex-1 grid-cols-3 gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1">
@@ -780,6 +782,7 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
                 Boolean(currentPuzzle) &&
                 (status === 'solving' || status === 'wrong' || status === 'revealed')
               }
+              keepAwake={Boolean(currentPuzzle) && !wpCycleFinished}
               lastMove={lastMove}
               arrows={arrows}
               overlays={{
@@ -866,81 +869,143 @@ export const TacticsPage: React.FC<TacticsPageProps> = ({
             )}
           </div>
 
-          {/* Single Action Row >= 44px */}
+          {/* Action Rows >= 44px — replay/skip directly on first screen without scrolling */}
           {status === 'solved' ? (
-            <div className="grid grid-cols-[1fr_1.5fr] gap-2">
-              <button
-                type="button"
-                disabled={!currentPuzzle}
-                onClick={() => currentPuzzle && loadPuzzle(currentPuzzle, true)}
-                className="cf-btn cf-btn-touch text-xs"
-              >
-                <RotateCcw className="h-4 w-4 shrink-0" />
-                <span>Повторить</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => pickNext(mode, themeFilter, currentPuzzle?.id)}
-                className="cf-btn cf-btn-primary cf-btn-touch text-sm"
-              >
-                <span>Следующая</span>
-                <ArrowRight className="h-4 w-4 shrink-0" />
-              </button>
+            <div className="space-y-1.5">
+              <div className="grid grid-cols-[1fr_1.5fr] gap-2">
+                <button
+                  type="button"
+                  disabled={!currentPuzzle}
+                  onClick={() => currentPuzzle && loadPuzzle(currentPuzzle, true)}
+                  className="cf-btn cf-btn-touch text-xs"
+                >
+                  <RotateCcw className="h-4 w-4 shrink-0" />
+                  <span>Повторить</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => pickNext(mode, themeFilter, currentPuzzle?.id)}
+                  className="cf-btn cf-btn-primary cf-btn-touch text-sm"
+                >
+                  <span>Следующая</span>
+                  <ArrowRight className="h-4 w-4 shrink-0" />
+                </button>
+              </div>
+              {currentPuzzle && (
+                <div className="flex items-center justify-between gap-2 pt-0.5 lg:hidden">
+                  <div className="flex min-w-0 flex-wrap gap-1">
+                    {currentPuzzle.themes.slice(0, 3).map((t) => (
+                      <span
+                        key={t}
+                        className="rounded-md bg-[var(--accent-primary-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-primary)]"
+                      >
+                        {TACTIC_THEME_RU[t] ?? t}
+                      </span>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onOpenInAnalyzer(
+                        createEmptyGame(fen, currentPuzzle.label ?? `Задача #${currentPuzzle.id}`)
+                      )
+                    }
+                    className="cf-btn cf-btn-compact shrink-0 gap-1 text-xs"
+                  >
+                    <LineChart className="h-3.5 w-3.5" />
+                    <span>В Анализ</span>
+                  </button>
+                </div>
+              )}
             </div>
           ) : (
-            <div className="grid grid-cols-[1.05fr_1.15fr_1fr_44px] gap-1.5 sm:grid-cols-4 sm:gap-2">
-              <button
-                type="button"
-                aria-pressed={hangingCheck.active}
-                disabled={!currentPuzzle}
-                onClick={hangingCheck.toggle}
-                title="Проверить фигуры под угрозой (подсказка на текущий ход)"
-                className={`cf-btn cf-btn-touch gap-1 px-1.5 text-xs ${hangingCheck.active ? 'cf-chip-active' : ''}`}
-              >
-                <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">{hangingCheck.buttonLabel}</span>
-              </button>
-              <button
-                type="button"
-                disabled={!currentPuzzle}
-                onClick={() => setHintShown(true)}
-                className={`cf-btn cf-btn-touch gap-1 px-1.5 text-xs ${hintShown ? 'cf-chip-active' : ''}`}
-              >
-                <Lightbulb className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">Подсказка</span>
-              </button>
-              <button
-                type="button"
-                disabled={!currentPuzzle}
-                onClick={handleRevealSolution}
-                className="cf-btn cf-btn-touch gap-1 px-1.5 text-xs"
-              >
-                <Eye className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">Решение</span>
-              </button>
-              <button
-                type="button"
-                disabled={!currentPuzzle}
-                aria-label="Открыть в Анализе"
-                title="Открыть позицию в Анализе"
-                onClick={() =>
-                  currentPuzzle &&
-                  onOpenInAnalyzer(
-                    createEmptyGame(fen, currentPuzzle.label ?? `Задача #${currentPuzzle.id}`)
-                  )
-                }
-                className="cf-btn cf-btn-touch gap-1 px-1.5 text-xs"
-              >
-                <LineChart className="h-3.5 w-3.5 shrink-0" />
-                <span className="hidden truncate sm:inline">В Анализ</span>
-              </button>
+            <div className="space-y-1.5">
+              <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+                <button
+                  type="button"
+                  aria-pressed={hangingCheck.active}
+                  disabled={!currentPuzzle}
+                  onClick={hangingCheck.toggle}
+                  title="Проверить фигуры под угрозой (подсказка на текущий ход)"
+                  className={`cf-btn cf-btn-touch gap-1 px-1.5 text-xs ${hangingCheck.active ? 'cf-chip-active' : ''}`}
+                >
+                  <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{hangingCheck.buttonLabel}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={!currentPuzzle}
+                  onClick={() => setHintShown(true)}
+                  className={`cf-btn cf-btn-touch gap-1 px-1.5 text-xs ${hintShown ? 'cf-chip-active' : ''}`}
+                >
+                  <Lightbulb className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Подсказка</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={!currentPuzzle}
+                  onClick={handleRevealSolution}
+                  className="cf-btn cf-btn-touch gap-1 px-1.5 text-xs"
+                >
+                  <Eye className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Решение</span>
+                </button>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+                <button
+                  type="button"
+                  disabled={!currentPuzzle}
+                  onClick={() => currentPuzzle && loadPuzzle(currentPuzzle, true)}
+                  className={`cf-btn cf-btn-touch gap-1 px-1.5 text-xs ${
+                    status === 'wrong' ? 'cf-btn-primary' : ''
+                  }`}
+                >
+                  <RotateCcw className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Заново</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={!currentPuzzle}
+                  onClick={() =>
+                    currentPuzzle &&
+                    onOpenInAnalyzer(
+                      createEmptyGame(fen, currentPuzzle.label ?? `Задача #${currentPuzzle.id}`)
+                    )
+                  }
+                  className="cf-btn cf-btn-touch gap-1 px-1.5 text-xs"
+                >
+                  <LineChart className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">В Анализ</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={!currentPuzzle}
+                  onClick={() => pickNext(mode, themeFilter, currentPuzzle?.id)}
+                  className="cf-btn cf-btn-touch gap-1 px-1.5 text-xs"
+                >
+                  <span className="truncate">Пропустить</span>
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+                </button>
+              </div>
             </div>
           )}
+
+          <button
+            type="button"
+            onClick={() => detailsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            className="mt-auto flex w-full items-center justify-center gap-1 pt-2 text-xs font-medium text-[var(--text-muted)] transition hover:text-[var(--text-primary)] lg:hidden"
+          >
+            <span>Детали задачи и статистика</span>
+            <ChevronDown className="h-3.5 w-3.5" />
+          </button>
         </div>
       </section>
 
       {/* RIGHT: Motifs, Woodpecker Cycles & Skip */}
-      <aside className="cf-card order-2 flex min-w-0 flex-col gap-4 p-4 lg:order-3 lg:h-[690px] lg:overflow-y-auto">
+      <aside
+        ref={detailsRef}
+        className="cf-card order-2 flex min-w-0 scroll-mt-14 flex-col gap-4 p-4 lg:order-3 lg:h-[690px] lg:overflow-y-auto"
+      >
         <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
           <div className="flex items-center gap-2">
             <Crosshair className="h-4 w-4 text-[var(--accent-primary)]" />

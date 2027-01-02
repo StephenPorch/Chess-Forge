@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
+import { X } from 'lucide-react';
 import type {
   ArrowKind,
   BoardArrow,
@@ -14,6 +15,7 @@ import type {
 } from '../types/chess';
 import { computeSquareControl, findHangingPieces } from '../chess/boardAnalysis';
 import { CLASSIFICATION_META } from '../utils/notation';
+import { useScreenWakeLock } from '../utils/useWakeLock';
 import { ChessPieceSvg } from './ChessPieceSvg';
 
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] as const;
@@ -36,6 +38,8 @@ export interface InteractiveBoardProps {
   arrows?: BoardArrow[];
   circles?: BoardCircle[];
   overlays: OverlaySettings;
+  /** Keep screen awake via Screen Wake Lock API while this board is active/waiting. Defaults to `interactive`. */
+  keepAwake?: boolean;
   onMove?: (from: Square, to: Square, promotion?: PieceSymbol) => void;
   onSquareClick?: (square: Square) => void;
 }
@@ -73,11 +77,15 @@ export const InteractiveBoard: React.FC<InteractiveBoardProps> = ({
   arrows = [],
   circles = [],
   overlays,
+  keepAwake,
   onMove,
   onSquareClick,
 }) => {
+  useScreenWakeLock(keepAwake ?? interactive);
+
   const boardRef = useRef<HTMLDivElement>(null);
   const [selectedSq, setSelectedSq] = useState<Square | null>(null);
+  const [checkmateDismissed, setCheckmateDismissed] = useState(false);
   const [pendingPromotion, setPendingPromotion] = useState<{
     from: Square;
     to: Square;
@@ -106,6 +114,7 @@ export const InteractiveBoard: React.FC<InteractiveBoardProps> = ({
     setDragState(null);
     setUserArrows([]);
     setUserCircles([]);
+    setCheckmateDismissed(false);
     rmbStartRef.current = null;
   }, [fen]);
 
@@ -136,10 +145,19 @@ export const InteractiveBoard: React.FC<InteractiveBoardProps> = ({
           }
         }
       }
-      return { chess: c, board, checkSquare, turn: c.turn() as Color };
+      const isCheckmate = c.isCheckmate();
+      const winnerColor: Color | null = isCheckmate ? (c.turn() === 'w' ? 'b' : 'w') : null;
+      return { chess: c, board, checkSquare, isCheckmate, winnerColor, turn: c.turn() as Color };
     } catch {
       const c = new Chess();
-      return { chess: c, board: c.board(), checkSquare: null, turn: 'w' as Color };
+      return {
+        chess: c,
+        board: c.board(),
+        checkSquare: null,
+        isCheckmate: false,
+        winnerColor: null as Color | null,
+        turn: 'w' as Color,
+      };
     }
   }, [fen]);
 
@@ -322,6 +340,12 @@ export const InteractiveBoard: React.FC<InteractiveBoardProps> = ({
 
   const allArrows = useMemo(() => [...arrows, ...userArrows], [arrows, userArrows]);
   const allCircles = useMemo(() => [...circles, ...userCircles], [circles, userCircles]);
+  const checkmateKingInTopHalf = useMemo(() => {
+    if (!chessState.checkSquare) return true;
+    const rankIdx = 8 - parseInt(chessState.checkSquare[1], 10);
+    const visRow = orientation === 'w' ? rankIdx : 7 - rankIdx;
+    return visRow < 4;
+  }, [chessState.checkSquare, orientation]);
   const badgeMeta =
     overlays.showMoveBadges && lastMove && lastMoveClassification
       ? CLASSIFICATION_META[lastMoveClassification]
@@ -418,6 +442,16 @@ export const InteractiveBoard: React.FC<InteractiveBoardProps> = ({
                         'radial-gradient(circle, rgba(239,68,68,0.85) 0%, rgba(220,38,38,0.45) 55%, transparent 78%)',
                     }}
                   />
+                )}
+
+                {/* Checkmate # badge on defeated king square */}
+                {isCheck && chessState.isCheckmate && (
+                  <div
+                    className="pointer-events-none absolute -right-0.5 -top-0.5 z-30 flex h-[30%] min-w-[30%] items-center justify-center rounded-full bg-[#dc2626] px-0.5 font-mono text-[10px] font-black text-white shadow-md ring-1 ring-white/80"
+                    title="Мат"
+                  >
+                    #
+                  </div>
                 )}
 
                 {/* Hanging piece warning ring */}
@@ -564,6 +598,37 @@ export const InteractiveBoard: React.FC<InteractiveBoardProps> = ({
           );
         })}
       </svg>
+
+      {/* Checkmate Banner Overlay on board (placed opposite the mated king so mate net stays unobstructed) */}
+      {chessState.isCheckmate && !checkmateDismissed && (
+        <div
+          role="status"
+          aria-live="assertive"
+          onPointerDown={(e) => e.stopPropagation()}
+          className={`pointer-events-none absolute inset-x-2.5 z-[25] flex justify-center ${
+            checkmateKingInTopHalf ? 'bottom-2.5' : 'top-2.5'
+          }`}
+        >
+          <div className="pointer-events-auto flex items-center gap-2.5 rounded-xl border border-[var(--accent-crimson)] bg-[var(--bg-surface)] px-3 py-1.5 shadow-2xl">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-crimson)] font-mono text-xs font-black text-white">
+              #
+            </span>
+            <div className="min-w-0 leading-tight">
+              <div className="text-xs font-extrabold text-[var(--text-primary)]">
+                Мат! {chessState.winnerColor === 'w' ? 'Победа белых' : 'Победа чёрных'}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setCheckmateDismissed(true)}
+              aria-label="Скрыть уведомление о мате"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--text-muted)] transition hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Dragged floating piece */}
       {dragState?.moved && (

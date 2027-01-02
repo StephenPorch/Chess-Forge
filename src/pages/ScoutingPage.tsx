@@ -1143,6 +1143,7 @@ export const ScoutingPage: React.FC<ScoutingPageProps> = ({
                       fen={puzzleFen}
                       orientation={activePuzzle.sideToMove}
                       interactive={puzzleState !== 'solved'}
+                      keepAwake={activeTab === 'puzzles' && Boolean(activePuzzle) && puzzleState !== 'solved'}
                       arrows={puzzleArrows}
                       overlays={{
                         ...prefs.overlays,

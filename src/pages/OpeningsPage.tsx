@@ -1,9 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import {
   AlertTriangle,
   BookOpen,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   GraduationCap,
@@ -141,6 +142,7 @@ export const OpeningsPage: React.FC<OpeningsPageProps> = ({
   }, [activeBranch, ply]);
 
   const hangingCheck = useHangingCheck(currentFen);
+  const detailsAsideRef = useRef<HTMLElement>(null);
 
   // In Drill mode: auto-play opponent's half-moves!
   useEffect(() => {
@@ -399,8 +401,8 @@ export const OpeningsPage: React.FC<OpeningsPageProps> = ({
       </aside>
 
       {/* CENTER: Board + Study / SRS Drill Controls */}
-      <section className="order-1 flex min-w-0 flex-col items-center justify-start lg:order-2">
-        <div className="w-full min-w-0 max-w-[min(100%,620px)] space-y-2.5">
+      <section className="cf-mobile-stage order-1 flex min-w-0 flex-col items-center justify-start lg:order-2">
+        <div className="flex w-full min-w-0 max-w-[min(100%,620px)] flex-1 flex-col space-y-2.5">
           {/* Header Mode Toggle */}
           <div className="flex flex-wrap items-center justify-between gap-2 px-1">
             <div className="min-w-0">
@@ -441,6 +443,7 @@ export const OpeningsPage: React.FC<OpeningsPageProps> = ({
             fen={currentFen}
             orientation={activeOp?.side ?? 'w'}
             interactive={viewMode === 'drill' && !drillCompleted}
+            keepAwake={Boolean(activeBranch)}
             lastMove={lastMove}
             arrows={boardArrows}
             overlays={{
@@ -524,8 +527,11 @@ export const OpeningsPage: React.FC<OpeningsPageProps> = ({
                       setDrillMistakes(0);
                       setDrillCompleted(false);
                       setDrillFeedback(null);
+                      hangingCheck.reset();
                     }}
-                    className="cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs"
+                    className={`cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs ${
+                      drillFeedback && !drillCompleted ? 'cf-btn-primary' : ''
+                    }`}
                   >
                     <RotateCcw className="h-3.5 w-3.5" /> Заново
                   </button>
@@ -536,11 +542,53 @@ export const OpeningsPage: React.FC<OpeningsPageProps> = ({
               </>
             )}
           </div>
+
+          {/* Mobile compact SRS drill feedback / grading on first screen */}
+          {viewMode === 'drill' && (drillFeedback || drillCompleted) && (
+            <div className="lg:hidden">
+              {drillCompleted ? (
+                <div className="space-y-2 rounded-2xl border border-[var(--accent-emerald)] bg-[var(--accent-emerald-soft)] p-3 text-xs">
+                  <div className="font-bold text-[var(--accent-emerald)]">
+                    Ветка пройдена ({drillMistakes === 0 ? 'без ошибок' : `ошибок: ${drillMistakes}`}) — оцените запоминание:
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <button type="button" onClick={() => gradeCurrentBranchSrs(3)} className="cf-btn text-xs">
+                      Трудно
+                    </button>
+                    <button type="button" onClick={() => gradeCurrentBranchSrs(4)} className="cf-btn cf-btn-primary text-xs">
+                      Хорошо
+                    </button>
+                    <button type="button" onClick={() => gradeCurrentBranchSrs(5)} className="cf-btn text-xs">
+                      Легко
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-xl border border-[var(--accent-crimson)] bg-[var(--accent-crimson-soft)] px-3 py-2 text-xs text-[var(--text-primary)]">
+                  {drillFeedback}
+                </div>
+              )}
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() =>
+              detailsAsideRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+            }
+            className="mt-auto flex w-full items-center justify-center gap-1 pt-1 text-xs font-medium text-[var(--text-muted)] transition hover:text-[var(--text-primary)] lg:hidden"
+          >
+            <span>Ветки, план и каталог дебютов</span>
+            <ChevronDown className="h-3.5 w-3.5" />
+          </button>
         </div>
       </section>
 
       {/* RIGHT: Branches, Strategic Plans & SM-2 Grading */}
-      <aside className="cf-card order-2 flex min-w-0 flex-col gap-3.5 p-4 lg:order-3 lg:h-[676px] lg:overflow-y-auto">
+      <aside
+        ref={detailsAsideRef}
+        className="cf-card order-2 flex min-w-0 scroll-mt-14 flex-col gap-3.5 p-4 lg:order-3 lg:h-[676px] lg:overflow-y-auto"
+      >
         {activeOp && activeBranch && (
           <>
             <div className="space-y-1.5 border-b border-[var(--border-subtle)] pb-3">

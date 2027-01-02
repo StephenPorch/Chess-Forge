@@ -1,6 +1,6 @@
 # STATUS.md — ChessForge
 
-- **Текущая версия:** `v1.2.1` (подсветка фигур под угрозой выключена по умолчанию + кнопка проверки «Угрозы» с автосбросом на ход во всех игровых/тренировочных режимах, SW `chessforge-v1.2.1`)
+- **Текущая версия:** `v1.2.2` (мгновенная переигровка при ошибке в тренажёрах без свайпа, чистый 1-й экран на мобильном без обрезанных блоков под доком, плашка мата `#` на доске, Screen Wake Lock на активной доске, SW `chessforge-v1.2.2`)
 - **Репозиторий / PWA:** `https://github.com/StephenPorch/Chess-Forge` · `https://stephenporch.github.io/Chess-Forge/` · локально в 1 клик `Запустить ChessForge.cmd` (`http://127.0.0.1:4173/`)
 - **Последнее обновление:** 2027-01-02
 
@@ -28,3 +28,7 @@
   - `src/storage/db.ts`: `DEFAULT_PREFERENCES.overlays.showHangingPieces` переведён в `false` (включая старые бэкапы без этого поля).
   - `src/utils/useHangingCheck.ts`: локальный per-position хук, который всегда стартует с `false`, сбрасывается при смене `FEN` и не раскрывает счётчик угроз до явного нажатия.
   - Кнопка проверки «Угрозы» (с иконкой `ShieldAlert` и откликом `Угрозы (N)` / `Угроз нет`) добавлена во все 7 игровых и тренировочных режимов (`PlayPage`, `TacticsPage`, `OpeningsPage`, `StudiesPage`, `LessonsPage`, `ScoutingPage` задачи, `AntiOpeningDrill`); в `AnalyzePage` слой «Висящие» также выключен по умолчанию. SW обновлён до `chessforge-v1.2.1`.
+- [x] **v1.2.2 (мобильный one-screen, переигровка без свайпа, оверлей мата и Wake Lock):**
+  - `src/utils/useWakeLock.ts`: ref-counted контроллер Screen Wake Lock API (`navigator.wakeLock.request('screen')`, авто-перезапрос по `visibilitychange` и user gesture, чистое освобождение в idle); подключён на всех активных/ждущих досках (`Play`, `Tactics`, `Analyze`, `Openings`, `Studies`, `Lessons`, `Scouting`, `AntiOpeningDrill`).
+  - `src/components/InteractiveBoard.tsx`: сохранено очевидное свечение шаха; при мате добавлен бейдж `#` на короле и закрываемая плашка `Мат! Победа белых / чёрных` в противоположной от короля половине доски (не перекрывает матовую сеть).
+  - `src/index.css` (`.cf-mobile-stage` на `dvh` + `scroll-padding-bottom`), `TacticsPage`, `PlayPage`, `AnalyzePage`, `OpeningsPage`, `StudiesPage`, `LessonsPage`: вторичные блоки вынесены строго ниже первого экрана (`asideTop >= 100dvh`, без обрубков под парящим доком) с ненавязчивым якорем-скроллом; при ошибке в `Tactics` / `Openings` / `Studies` / `Lessons` переигровка (`Заново`/`Сброс`) и пропуск доступны на первом экране без свайпа вниз; исправлен автоскролл `MoveTree` и ленты ходов на мобильном (`scrollY === 0`, без прыжка страницы вниз). `42/42` тестов, SW `chessforge-v1.2.2`.

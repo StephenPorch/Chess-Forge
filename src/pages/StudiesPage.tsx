@@ -3,6 +3,7 @@ import { Chess } from 'chess.js';
 import {
   ArrowRight,
   CheckCircle2,
+  ChevronDown,
   Cpu,
   Lightbulb,
   LineChart,
@@ -62,6 +63,7 @@ export const StudiesPage: React.FC<StudiesPageProps> = ({
   const hangingCheck = useHangingCheck(fen);
   const abortRef = useRef<AbortController | null>(null);
   const replyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const detailsAsideRef = useRef<HTMLElement>(null);
 
   const clearReplyTimer = () => {
     if (replyTimerRef.current) {
@@ -357,8 +359,8 @@ export const StudiesPage: React.FC<StudiesPageProps> = ({
       </aside>
 
       {/* CENTER: Study Board + Mode Switch */}
-      <section className="order-1 flex min-w-0 flex-col items-center justify-start lg:order-2">
-        <div className="w-full min-w-0 max-w-[min(100%,636px)] space-y-2.5">
+      <section className="cf-mobile-stage order-1 flex min-w-0 flex-col items-center justify-start lg:order-2">
+        <div className="flex w-full min-w-0 max-w-[min(100%,636px)] flex-1 flex-col space-y-2.5">
           <div className={`flex flex-wrap items-center justify-between gap-2 px-1 ${mode === 'playout' ? 'pl-6 lg:pl-9' : ''}`}>
             <div className="min-w-0">
               <div className="font-display truncate text-base font-semibold">{activeStudy?.title ?? 'Этюды'}</div>
@@ -408,6 +410,7 @@ export const StudiesPage: React.FC<StudiesPageProps> = ({
                 fen={fen}
                 orientation={activeStudy?.sideToMove ?? 'w'}
                 interactive={mode === 'idea' ? status !== 'solved' : !playoutBusy && !playoutEnd}
+                keepAwake={Boolean(activeStudy) && !playoutEnd}
                 lastMove={lastMove}
                 arrows={arrows}
                 overlays={{
@@ -446,7 +449,9 @@ export const StudiesPage: React.FC<StudiesPageProps> = ({
               <button
                 type="button"
                 onClick={() => activeStudy && resetStudy(activeStudy, mode)}
-                className="cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs"
+                className={`cf-btn whitespace-nowrap px-2.5 py-1.5 text-xs ${
+                  status === 'wrong' ? 'cf-btn-primary' : ''
+                }`}
               >
                 <RotateCcw className="h-3.5 w-3.5" /> Сброс
               </button>
@@ -465,16 +470,63 @@ export const StudiesPage: React.FC<StudiesPageProps> = ({
             <button
               type="button"
               onClick={goNextStudy}
-              className="cf-btn cf-btn-primary ml-auto whitespace-nowrap px-3.5 py-1.5 text-xs"
+              className={`cf-btn ml-auto whitespace-nowrap px-3.5 py-1.5 text-xs ${
+                status === 'wrong' ? '' : 'cf-btn-primary'
+              }`}
             >
               Следующий <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
+
+          {/* Mobile compact status / error / hint banner directly on first screen */}
+          {activeStudy && (
+            <div className="lg:hidden">
+              {mode === 'idea' && status === 'wrong' && (
+                <div className="rounded-xl border border-[var(--accent-crimson)] bg-[var(--accent-crimson-soft)] px-3 py-2 text-xs text-[var(--text-primary)]">
+                  Неточный ход — попробуйте снова, нажмите «Сброс» или откройте подсказку.
+                </div>
+              )}
+              {mode === 'idea' && status === 'solved' && (
+                <div className="rounded-xl border border-[var(--accent-emerald)] bg-[var(--accent-emerald-soft)] px-3 py-2 text-xs text-[var(--text-primary)]">
+                  <strong>Этюд решён!</strong> {activeStudy.ideaExplanation}
+                </div>
+              )}
+              {mode === 'idea' && status === 'solving' && hintTier >= 1 && (
+                <div className="rounded-xl border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] px-3 py-2 text-xs text-[var(--text-primary)]">
+                  <strong>Подсказка {hintTier}/3:</strong>{' '}
+                  {hintTier === 1
+                    ? activeStudy.hint1
+                    : hintTier === 2
+                      ? activeStudy.hint2
+                      : 'Зелёная стрелка указывает точный ход.'}
+                </div>
+              )}
+              {mode === 'playout' && playoutEnd && (
+                <div className="rounded-xl border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)]">
+                  {playoutEnd}
+                </div>
+              )}
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() =>
+              detailsAsideRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+            }
+            className="mt-auto flex w-full items-center justify-center gap-1 pt-1 text-xs font-medium text-[var(--text-muted)] transition hover:text-[var(--text-primary)] lg:hidden"
+          >
+            <span>Разбор идеи и каталог этюдов</span>
+            <ChevronDown className="h-3.5 w-3.5" />
+          </button>
         </div>
       </section>
 
       {/* RIGHT: 3-Tier Hints, Idea Explanation & Playout Controls */}
-      <aside className="cf-card order-2 flex min-w-0 flex-col gap-4 p-4 lg:order-3 lg:h-[676px] lg:overflow-y-auto">
+      <aside
+        ref={detailsAsideRef}
+        className="cf-card order-2 flex min-w-0 scroll-mt-14 flex-col gap-4 p-4 lg:order-3 lg:h-[676px] lg:overflow-y-auto"
+      >
         {activeStudy && (
           <>
             <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">

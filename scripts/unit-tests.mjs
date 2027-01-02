@@ -12,6 +12,7 @@ import {
   parsePgnComment,
   splitMultiPgn,
 } from '../src/chess/pgnParser.ts';
+import { createWakeLockController } from '../src/utils/useWakeLock.ts';
 import {
   computeMaterialBalance,
   computeSquareControl,
@@ -1994,4 +1995,105 @@ test('dailyQuest computes local dates, XP awards, multi-day streaks, Mon..Sun ch
   // Gap of >1 day resets streak to 0
   const sat = new Date(2027, 0, 2, 12, 0, 0);
   assert.equal(computeDailyStreak(profile.dailyActivity, sat), 0);
+});
+
+test('createWakeLockController ref-counts consumers, re-acquires on visibilitychange/gesture, and releases cleanly', async () => {
+  let visible = true;
+  let requestCalls = 0;
+  let releaseCalls = 0;
+  let rejectNext = true;
+  let visCb = null;
+  let gestureCb = null;
+  let activeSentinel = null;
+
+  const ctrl = createWakeLockController({
+    getWakeLock: () => ({
+      async request(type) {
+        assert.equal(type, 'screen');
+        requestCalls += 1;
+        if (rejectNext) {
+          rejectNext = false;
+          throw new Error('NotAllowedError');
+        }
+        let onRel = null;
+        const sent = {
+          released: false,
+          async release() {
+            this.released = true;
+            releaseCalls += 1;
+          },
+          addEventListener(_t, fn) {
+            onRel = fn;
+          },
+          removeEventListener() {
+            onRel = null;
+          },
+          triggerOsRelease() {
+            this.released = true;
+            onRel?.();
+          },
+        };
+        activeSentinel = sent;
+        return sent;
+      },
+    }),
+    isVisible: () => visible,
+    addVisibilityListener: (fn) => {
+      visCb = fn;
+      return () => {
+        visCb = null;
+      };
+    },
+    addGestureListener: (fn) => {
+      gestureCb = fn;
+      return () => {
+        gestureCb = null;
+      };
+    },
+  });
+
+  // 1. First acquire blocked by gesture policy -> schedules gesture retry
+  const rel1 = ctrl.acquire();
+  await Promise.resolve();
+  assert.equal(ctrl.getActiveCount(), 1);
+  assert.equal(requestCalls, 1);
+  assert.equal(ctrl.hasLock(), false);
+  assert.ok(gestureCb, 'gesture retry listener should be attached');
+
+  // 2. User gesture succeeds and acquires lock
+  gestureCb();
+  await Promise.resolve();
+  assert.equal(requestCalls, 2);
+  assert.equal(ctrl.hasLock(), true);
+
+  // 3. Second concurrent consumer shares existing lock without duplicate request
+  const rel2 = ctrl.acquire();
+  await Promise.resolve();
+  assert.equal(ctrl.getActiveCount(), 2);
+  assert.equal(requestCalls, 2);
+
+  // 4. OS releases sentinel while tab hidden, then tab becomes visible -> auto re-acquires
+  visible = false;
+  activeSentinel.triggerOsRelease();
+  await Promise.resolve();
+  assert.equal(ctrl.hasLock(), false);
+  visible = true;
+  visCb?.();
+  await Promise.resolve();
+  assert.equal(requestCalls, 3);
+  assert.equal(ctrl.hasLock(), true);
+
+  // 5. Releasing first consumer keeps lock; releasing second releases sentinel & listeners
+  rel1();
+  await Promise.resolve();
+  assert.equal(ctrl.getActiveCount(), 1);
+  assert.equal(ctrl.hasLock(), true);
+  assert.equal(releaseCalls, 0);
+
+  rel2();
+  await Promise.resolve();
+  assert.equal(ctrl.getActiveCount(), 0);
+  assert.equal(ctrl.hasLock(), false);
+  assert.equal(releaseCalls, 1);
+  assert.equal(visCb, null);
 });

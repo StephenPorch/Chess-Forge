@@ -18,11 +18,21 @@ const MoveChip: React.FC<{
 }> = ({ node, active, notation, showMoveNumber, onClick }) => {
   const ref = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (active) {
+    if (!active) return;
+    const el = ref.current;
+    const container = el?.closest('.cf-scroll') as HTMLElement | null;
+    if (!el || !container) return;
+    const cRect = container.getBoundingClientRect();
+    const eRect = el.getBoundingClientRect();
+    if (eRect.top < cRect.top + 8 || eRect.bottom > cRect.bottom - 8) {
       const reduced =
         typeof window !== 'undefined' &&
         window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      ref.current?.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
+      const delta = eRect.top - cRect.top - cRect.height / 2 + eRect.height / 2;
+      container.scrollTo({
+        top: Math.max(0, container.scrollTop + delta),
+        behavior: reduced ? 'auto' : 'smooth',
+      });
     }
   }, [active]);
 

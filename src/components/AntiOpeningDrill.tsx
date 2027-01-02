@@ -663,6 +663,7 @@ export const AntiOpeningDrill: React.FC<AntiOpeningDrillProps> = ({
           fen={fen}
           orientation={userColor}
           interactive={!completed && turn === userColor && !isCheckingMove && !isOpponentThinking}
+          keepAwake={!completed}
           lastMove={lastMove}
           arrows={hintArrows}
           overlays={{

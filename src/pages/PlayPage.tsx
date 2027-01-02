@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import {
   Brain,
+  ChevronDown,
   Clock,
   Cpu,
   Flag,
@@ -132,6 +133,7 @@ export const PlayPage: React.FC<PlayPageProps> = ({
   const botAbortRef = useRef<AbortController | null>(null);
   const hintAbortRef = useRef<AbortController | null>(null);
   const sparringXpRecordedRef = useRef<boolean>(false);
+  const detailsAsideRef = useRef<HTMLElement>(null);
 
   const awardSparringXpIfEligible = (pliesPlayed: number) => {
     if (sparringXpRecordedRef.current || pliesPlayed < 6) return;
@@ -755,8 +757,8 @@ export const PlayPage: React.FC<PlayPageProps> = ({
       </aside>
 
       {/* CENTER: Live Board Workspace (first on mobile) */}
-      <section className="order-1 flex min-w-0 flex-col items-center justify-start lg:order-2">
-        <div className="w-full min-w-0 max-w-[min(100%,636px)] space-y-2.5">
+      <section className="cf-mobile-stage order-1 flex min-w-0 flex-col items-center justify-start lg:order-2">
+        <div className="flex w-full min-w-0 max-w-[min(100%,636px)] flex-1 flex-col space-y-2.5">
           <div className={coachEnabled ? 'pl-6 lg:pl-9' : ''}>{renderPlayerStrip(topSide)}</div>
 
           <div className="flex items-stretch gap-1.5 lg:gap-2">
@@ -772,6 +774,7 @@ export const PlayPage: React.FC<PlayPageProps> = ({
                 fen={fen}
                 orientation={orientation}
                 interactive={gameActive && !resultBanner && !botThinking}
+                keepAwake={gameActive && !resultBanner}
                 lastMove={lastEntry ? { from: lastEntry.from, to: lastEntry.to } : undefined}
                 arrows={arrows}
                 overlays={{
@@ -874,11 +877,74 @@ export const PlayPage: React.FC<PlayPageProps> = ({
               )}
             </div>
           </div>
+
+          {/* Mobile compact status / result bar (keeps match outcome & rematch on first screen) */}
+          <div className="lg:hidden">
+            {resultBanner ? (
+              <div className="space-y-2 rounded-2xl border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[var(--accent-primary)]">
+                    {resultBanner.reason}
+                  </span>
+                  <span className="cf-num shrink-0 font-mono text-sm font-black">
+                    {resultBanner.result}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => startNewMatch()}
+                    className="cf-btn cf-btn-primary text-xs"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" /> Реванш
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSaveToAnalyze}
+                    className="cf-btn text-xs"
+                  >
+                    <LineChart className="h-3.5 w-3.5" /> Разобрать
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs">
+                <span className="min-w-0 truncate text-[var(--text-secondary)]">
+                  {botThinking
+                    ? 'Двойник обдумывает ход...'
+                    : lastBotEntry?.decision && coachEnabled
+                      ? `${lastBotEntry.decision.reasonTitle}: ${lastBotEntry.decision.coachTip}`
+                      : gameActive
+                        ? 'Ваш ход'
+                        : 'Готов к спаррингу'}
+                </span>
+                {botThinking ? (
+                  <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[var(--accent-primary)]" />
+                ) : (
+                  <Cpu className="h-4 w-4 shrink-0 text-[var(--accent-emerald)]" />
+                )}
+              </div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() =>
+              detailsAsideRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+            }
+            className="mt-auto flex w-full items-center justify-center gap-1 pt-1 text-xs font-medium text-[var(--text-muted)] transition hover:text-[var(--text-primary)] lg:hidden"
+          >
+            <span>Коуч, запись ходов и настройки</span>
+            <ChevronDown className="h-3.5 w-3.5" />
+          </button>
         </div>
       </section>
 
       {/* RIGHT: Coach-at-Shoulder Feed & Move List */}
-      <aside className="cf-card order-2 flex min-w-0 flex-col overflow-hidden lg:order-3 lg:h-[676px]">
+      <aside
+        ref={detailsAsideRef}
+        className="cf-card order-2 flex min-w-0 scroll-mt-14 flex-col overflow-hidden lg:order-3 lg:h-[676px]"
+      >
         {/* Status / Result Banner */}
         <div className="border-b border-[var(--border-subtle)] p-3.5">
           {resultBanner ? (

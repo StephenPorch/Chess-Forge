@@ -193,11 +193,31 @@
 }
 
 /* Safe-area spacing below content so floating dock never overlaps controls on <1024px */
+@media (max-width: 1023px) {
+  html {
+    scroll-padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 .cf-dock-spacer {
   padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
 }
 @media (min-width: 1024px) {
   .cf-dock-spacer {
+    padding-bottom: 0;
+  }
+}
+
+/* Mobile-first board stage: keeps secondary panels cleanly below the fold (no half-cut cards under dock) */
+@media (max-width: 1023px) {
+  .cf-mobile-stage {
+    min-height: calc(100dvh - 56px);
+    padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  }
+}
+@media (min-width: 1024px) {
+  .cf-mobile-stage {
+    min-height: 0;
     padding-bottom: 0;
   }
 }

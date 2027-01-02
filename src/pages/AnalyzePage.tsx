@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js';
 import {
   Bot,
+  ChevronDown,
   ChevronFirst,
   ChevronLast,
   ChevronLeft,
@@ -106,6 +107,7 @@ export const AnalyzePage: React.FC<AnalyzePageProps> = ({
   const batchAbortRef = useRef<AbortController | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeStripBtnRef = useRef<HTMLButtonElement | null>(null);
+  const analysisAsideRef = useRef<HTMLElement | null>(null);
 
   const [editingNote, setEditingNote] = useState(false);
   const [noteDraft, setNoteDraft] = useState('');
@@ -158,14 +160,19 @@ export const AnalyzePage: React.FC<AnalyzePageProps> = ({
     return activeGame.nodes[currentNodeId] ?? activeGame.nodes[activeGame.rootId] ?? null;
   }, [activeGame, currentNodeId]);
 
-  // Auto-scroll active move pill into view inside the single-line mobile move strip
+  // Auto-scroll active move pill horizontally inside the single-line mobile move strip (without scrolling window)
   useEffect(() => {
     const el = activeStripBtnRef.current;
-    if (!el) return;
+    const strip = el?.parentElement;
+    if (!el || !strip) return;
     const reduced =
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    el.scrollIntoView({ inline: 'center', block: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
+    const targetLeft = el.offsetLeft - strip.clientWidth / 2 + el.clientWidth / 2;
+    strip.scrollTo({
+      left: Math.max(0, targetLeft),
+      behavior: reduced ? 'auto' : 'smooth',
+    });
   }, [currentNodeId, activeGame?.id]);
 
   // Live ECO name for the current position (or fallback to game ECO)
@@ -674,8 +681,8 @@ export const AnalyzePage: React.FC<AnalyzePageProps> = ({
       </aside>
 
       {/* CENTER: Mobile One-Screen Strip + Board + Compact SF19 + 4 Thumb Buttons | Desktop Full Studio */}
-      <section className="order-1 flex min-w-0 flex-col items-center justify-start lg:order-2">
-        <div className="w-full min-w-0 max-w-[min(100%,636px)] space-y-2">
+      <section className="cf-mobile-stage order-1 flex min-w-0 flex-col items-center justify-start lg:order-2">
+        <div className="flex w-full min-w-0 max-w-[min(100%,636px)] flex-1 flex-col space-y-2">
           {/* Mobile Single-Line Scrollable Move Strip (< 1024px) */}
           <div
             className="cf-hscroll flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1.5 lg:hidden"
@@ -740,6 +747,7 @@ export const AnalyzePage: React.FC<AnalyzePageProps> = ({
                 fen={currentNode.fen}
                 orientation={orientation}
                 interactive
+                keepAwake={Boolean(currentNode)}
                 lastMove={
                   currentNode.from && currentNode.to
                     ? { from: currentNode.from, to: currentNode.to }
@@ -1001,11 +1009,25 @@ export const AnalyzePage: React.FC<AnalyzePageProps> = ({
               {copiedToast}
             </div>
           )}
+
+          <button
+            type="button"
+            onClick={() =>
+              analysisAsideRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+            }
+            className="mt-auto flex w-full items-center justify-center gap-1 pt-2 text-xs font-medium text-[var(--text-muted)] transition hover:text-[var(--text-primary)] lg:hidden"
+          >
+            <span>График оценки, дерево ходов и партии</span>
+            <ChevronDown className="h-3.5 w-3.5" />
+          </button>
         </div>
       </section>
 
       {/* RIGHT: Engine Lines, EvalChart, Offline Explainer & MoveTree */}
-      <aside className="cf-card order-2 flex min-w-0 flex-col overflow-hidden lg:order-3 lg:max-h-[calc(100dvh-5.75rem)]">
+      <aside
+        ref={analysisAsideRef}
+        className="cf-card order-2 flex min-w-0 scroll-mt-14 flex-col overflow-hidden lg:order-3 lg:max-h-[calc(100dvh-5.75rem)]"
+      >
         {/* ECO & Full-Game Analyze Header */}
         <div className="space-y-3 border-b border-[var(--border-subtle)] p-3.5">
           <div className="flex flex-wrap items-start justify-between gap-2">
